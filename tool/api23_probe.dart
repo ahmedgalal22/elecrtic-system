@@ -584,326 +584,329 @@ Future<void> main() async {
       await screen('/', 'حساباتي للكهربائي');
     },
   );
-  await probe(
-    'backup, restore, tamper refusal and crash recovery use real device files',
-    () async {
-      final dir = await (await getApplicationSupportDirectory()).createTemp(
-        'backup_probe',
-      );
-      final live = File('${dir.path}/electrician.sqlite');
-      final handle = DatabaseHandle(live);
-      await handle.open();
-      String digest(BackupSnapshot snapshot) =>
-          sha256.convert(snapshot.canonicalBytes()).toString();
-      try {
-        final store = LedgerStore(handle.current);
-        final customer = await store.createCustomer(
-          name: 'عميل النسخ الاحتياطي',
-          phone: '2015550001',
+  // A restarted launch only proves the lock; the heavy probes already ran.
+  if (!restarted) {
+    await probe(
+      'backup, restore, tamper refusal and crash recovery use real device files',
+      () async {
+        final dir = await (await getApplicationSupportDirectory()).createTemp(
+          'backup_probe',
         );
-        await store.createJob(
-          customerId: customer,
-          title: 'عمل النسخ',
-          date: '2026-12-12',
-          labor: 12345,
-        );
-        await store.createVaultEntry(
-          type: 'deposit',
-          amount: 5000,
-          date: '2026-12-12',
-        );
-        final service = BackupService(handle);
-        final bytes = await service.build();
-        final backup = File('${dir.path}/backup.zip');
-        await backup.writeAsBytes(bytes, flush: true);
-        expect(await backup.length(), bytes.length);
-        final before = await snapshotFromDatabase(handle.current);
-
-        await store.createCustomer(name: 'عميل بعد النسخة');
-        final restored = await service.restore(await backup.readAsBytes());
-        expect(restored.customers.length, 1);
-        expect(
-          digest(await snapshotFromDatabase(handle.current)),
-          digest(before),
-        );
-        expect(await handle.current.vaultBalance(), 5000);
-        expect(handle.isOpen, true);
-
-        final broken = Uint8List.fromList(bytes);
-        broken[broken.length - 40] = broken[broken.length - 40] ^ 0xff;
-        var refused = false;
-        try {
-          await service.restore(broken);
-        } on BackupException {
-          refused = true;
-        }
-        check(refused, 'A tampered backup was accepted');
-        expect(
-          digest(await snapshotFromDatabase(handle.current)),
-          digest(before),
-        );
-
-        await handle.close();
-        await live.rename('${live.path}$oldSuffix');
-        await File(
-          '${live.path}$stagingSuffix',
-        ).writeAsBytes([1, 2, 3, 4], flush: true);
-        await File(
-          '${live.path}$journalSuffix',
-        ).writeAsString('{"phase":"old-moved"}', flush: true);
-        expect(await recoverInterruptedRestore(live), true);
+        final live = File('${dir.path}/electrician.sqlite');
+        final handle = DatabaseHandle(live);
         await handle.open();
-        expect(
-          digest(await snapshotFromDatabase(handle.current)),
-          digest(before),
-        );
-        debugPrint('API23_BACKUP_DIGEST ${digest(before)}');
-      } finally {
-        if (handle.isOpen) await handle.close();
-        await dir.delete(recursive: true);
-      }
-    },
-  );
+        String digest(BackupSnapshot snapshot) =>
+            sha256.convert(snapshot.canonicalBytes()).toString();
+        try {
+          final store = LedgerStore(handle.current);
+          final customer = await store.createCustomer(
+            name: 'عميل النسخ الاحتياطي',
+            phone: '2015550001',
+          );
+          await store.createJob(
+            customerId: customer,
+            title: 'عمل النسخ',
+            date: '2026-12-12',
+            labor: 12345,
+          );
+          await store.createVaultEntry(
+            type: 'deposit',
+            amount: 5000,
+            date: '2026-12-12',
+          );
+          final service = BackupService(handle);
+          final bytes = await service.build();
+          final backup = File('${dir.path}/backup.zip');
+          await backup.writeAsBytes(bytes, flush: true);
+          expect(await backup.length(), bytes.length);
+          final before = await snapshotFromDatabase(handle.current);
 
-  await probe(
-    'PIN derivation, lockout and secure storage on the device',
-    () async {
-      await pins.removePin();
-      final setup = Stopwatch()..start();
-      await pins.setPin('1234');
-      setup.stop();
-      debugPrint('API23_PIN_SETUP_MS ${setup.elapsedMilliseconds}');
-      final watch = Stopwatch()..start();
-      final good = await pins.verify('1234');
-      watch.stop();
-      debugPrint('API23_PIN_VERIFY_MS ${watch.elapsedMilliseconds}');
-      expect(good.ok, true);
-      expect((await pins.verify('9999')).ok, false);
-      for (var i = 0; i < 4; i++) {
-        await pins.verify('0000');
-      }
-      final blocked = await PinService().blockedFor();
-      check(blocked > Duration.zero, 'No lockout after repeated failures');
-      debugPrint('API23_PIN_LOCKOUT_SECONDS ${blocked.inSeconds}');
-      await pins.clearAttempts();
-      expect((await PinService().verify('1234')).ok, true);
-      expect(await pins.biometricEnabled(), false);
-    },
-  );
+          await store.createCustomer(name: 'عميل بعد النسخة');
+          final restored = await service.restore(await backup.readAsBytes());
+          expect(restored.customers.length, 1);
+          expect(
+            digest(await snapshotFromDatabase(handle.current)),
+            digest(before),
+          );
+          expect(await handle.current.vaultBalance(), 5000);
+          expect(handle.isOpen, true);
 
-  await probe('FLAG_SECURE channel responds on API 23', () async {
-    await setSecureScreen(true);
-    await setSecureScreen(false);
-  });
+          final broken = Uint8List.fromList(bytes);
+          broken[broken.length - 40] = broken[broken.length - 40] ^ 0xff;
+          var refused = false;
+          try {
+            await service.restore(broken);
+          } on BackupException {
+            refused = true;
+          }
+          check(refused, 'A tampered backup was accepted');
+          expect(
+            digest(await snapshotFromDatabase(handle.current)),
+            digest(before),
+          );
 
-  await probe('5,000 movements: list, report, statement, PDF and backup timings', () async {
-    final dir = await (await getApplicationSupportDirectory()).createTemp(
-      'perf_probe',
+          await handle.close();
+          await live.rename('${live.path}$oldSuffix');
+          await File(
+            '${live.path}$stagingSuffix',
+          ).writeAsBytes([1, 2, 3, 4], flush: true);
+          await File(
+            '${live.path}$journalSuffix',
+          ).writeAsString('{"phase":"old-moved"}', flush: true);
+          expect(await recoverInterruptedRestore(live), true);
+          await handle.open();
+          expect(
+            digest(await snapshotFromDatabase(handle.current)),
+            digest(before),
+          );
+          debugPrint('API23_BACKUP_DIGEST ${digest(before)}');
+        } finally {
+          if (handle.isOpen) await handle.close();
+          await dir.delete(recursive: true);
+        }
+      },
     );
-    final handle = DatabaseHandle(File('${dir.path}/perf.sqlite'));
-    await handle.open();
-    try {
-      final db = handle.current;
-      const stamp = 1767225600000; // 2026-01-01T00:00:00Z
-      final jobTotals = <int, int>{};
-      final payments = <int, int>{};
-      var vaultNet = 0;
-      final seed = Stopwatch()..start();
-      await db.transaction(() async {
-        for (var c = 1; c <= 500; c++) {
-          final name = 'عميل رقم $c';
-          final phone = '+2010${c.toString().padLeft(7, '0')}';
-          await db.customStatement(
-            'INSERT INTO customers(id,name,name_normalized,phone,phone_normalized,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
-            [c, name, normalizeArabic(name), phone, phone, stamp, stamp],
-          );
+
+    await probe(
+      'PIN derivation, lockout and secure storage on the device',
+      () async {
+        await pins.removePin();
+        final setup = Stopwatch()..start();
+        await pins.setPin('1234');
+        setup.stop();
+        debugPrint('API23_PIN_SETUP_MS ${setup.elapsedMilliseconds}');
+        final watch = Stopwatch()..start();
+        final good = await pins.verify('1234');
+        watch.stop();
+        debugPrint('API23_PIN_VERIFY_MS ${watch.elapsedMilliseconds}');
+        expect(good.ok, true);
+        expect((await pins.verify('9999')).ok, false);
+        for (var i = 0; i < 4; i++) {
+          await pins.verify('0000');
         }
-        for (var j = 1; j <= 2000; j++) {
-          final customer = (j % 500) + 1;
-          final fixed = j.isEven;
-          final amount = 10000 + (j % 900);
-          final title = 'عمل رقم $j';
-          await db.customStatement(
-            'INSERT INTO jobs(id,customer_id,title,title_normalized,job_date,calculation_type,status,labor_amount,fixed_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-            [
-              j,
-              customer,
-              title,
-              normalizeArabic(title),
-              '2026-01-${(j % 28 + 1).toString().padLeft(2, '0')}',
-              fixed ? 'fixed' : 'detailed',
-              'active',
-              fixed ? null : amount,
-              fixed ? amount : null,
-              stamp,
-              stamp,
-            ],
-          );
-          jobTotals[customer] =
-              (jobTotals[customer] ?? 0) + (fixed ? amount : amount + 500);
-        }
-        var materialId = 0;
-        for (var j = 1; j <= 2000; j += 2) {
-          for (var k = 0; k < 2; k++) {
-            materialId++;
-            final name = 'خامة $k';
+        final blocked = await PinService().blockedFor();
+        check(blocked > Duration.zero, 'No lockout after repeated failures');
+        debugPrint('API23_PIN_LOCKOUT_SECONDS ${blocked.inSeconds}');
+        await pins.clearAttempts();
+        expect((await PinService().verify('1234')).ok, true);
+        expect(await pins.biometricEnabled(), false);
+      },
+    );
+
+    await probe('FLAG_SECURE channel responds on API 23', () async {
+      await setSecureScreen(true);
+      await setSecureScreen(false);
+    });
+
+    await probe('5,000 movements: list, report, statement, PDF and backup timings', () async {
+      final dir = await (await getApplicationSupportDirectory()).createTemp(
+        'perf_probe',
+      );
+      final handle = DatabaseHandle(File('${dir.path}/perf.sqlite'));
+      await handle.open();
+      try {
+        final db = handle.current;
+        const stamp = 1767225600000; // 2026-01-01T00:00:00Z
+        final jobTotals = <int, int>{};
+        final payments = <int, int>{};
+        var vaultNet = 0;
+        final seed = Stopwatch()..start();
+        await db.transaction(() async {
+          for (var c = 1; c <= 500; c++) {
+            final name = 'عميل رقم $c';
+            final phone = '+2010${c.toString().padLeft(7, '0')}';
             await db.customStatement(
-              'INSERT INTO materials(id,job_id,name,name_normalized,quantity_milli,unit,unit_price,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
+              'INSERT INTO customers(id,name,name_normalized,phone,phone_normalized,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
+              [c, name, normalizeArabic(name), phone, phone, stamp, stamp],
+            );
+          }
+          for (var j = 1; j <= 2000; j++) {
+            final customer = (j % 500) + 1;
+            final fixed = j.isEven;
+            final amount = 10000 + (j % 900);
+            final title = 'عمل رقم $j';
+            await db.customStatement(
+              'INSERT INTO jobs(id,customer_id,title,title_normalized,job_date,calculation_type,status,labor_amount,fixed_amount,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
               [
-                materialId,
                 j,
-                name,
-                normalizeArabic(name),
-                1000,
-                'متر',
-                250,
+                customer,
+                title,
+                normalizeArabic(title),
+                '2026-01-${(j % 28 + 1).toString().padLeft(2, '0')}',
+                fixed ? 'fixed' : 'detailed',
+                'active',
+                fixed ? null : amount,
+                fixed ? amount : null,
+                stamp,
+                stamp,
+              ],
+            );
+            jobTotals[customer] =
+                (jobTotals[customer] ?? 0) + (fixed ? amount : amount + 500);
+          }
+          var materialId = 0;
+          for (var j = 1; j <= 2000; j += 2) {
+            for (var k = 0; k < 2; k++) {
+              materialId++;
+              final name = 'خامة $k';
+              await db.customStatement(
+                'INSERT INTO materials(id,job_id,name,name_normalized,quantity_milli,unit,unit_price,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                [
+                  materialId,
+                  j,
+                  name,
+                  normalizeArabic(name),
+                  1000,
+                  'متر',
+                  250,
+                  stamp,
+                  stamp,
+                ],
+              );
+            }
+          }
+          for (var p = 1; p <= 2500; p++) {
+            final customer = p <= 300 ? 1 : (p % 500) + 1;
+            final amount = 3000 + (p % 1000);
+            await db.customStatement(
+              'INSERT INTO payments(id,customer_id,amount,payment_date,payment_method,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
+              [
+                p,
+                customer,
+                amount,
+                '2026-02-${(p % 28 + 1).toString().padLeft(2, '0')}',
+                'cash',
+                stamp,
+                stamp,
+              ],
+            );
+            payments[customer] = (payments[customer] ?? 0) + amount;
+          }
+          for (var v = 1; v <= 500; v++) {
+            final deposit = v.isOdd;
+            final amount = deposit ? 5000 : 1000;
+            vaultNet += deposit ? amount : -amount;
+            await db.customStatement(
+              'INSERT INTO vault_transactions(id,type,amount,category,category_normalized,transaction_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
+              [
+                v,
+                deposit ? 'deposit' : 'withdrawal',
+                amount,
+                deposit ? 'دخل العمل' : null,
+                deposit ? 'دخل العمل' : null,
+                '2026-03-01',
                 stamp,
                 stamp,
               ],
             );
           }
-        }
-        for (var p = 1; p <= 2500; p++) {
-          final customer = p <= 300 ? 1 : (p % 500) + 1;
-          final amount = 3000 + (p % 1000);
-          await db.customStatement(
-            'INSERT INTO payments(id,customer_id,amount,payment_date,payment_method,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
-            [
-              p,
-              customer,
-              amount,
-              '2026-02-${(p % 28 + 1).toString().padLeft(2, '0')}',
-              'cash',
-              stamp,
-              stamp,
+        });
+        seed.stop();
+        debugPrint('API23_PERF seed_5000_ms ${seed.elapsedMilliseconds}');
+
+        final repository = AppRepository(db);
+        final list = Stopwatch()..start();
+        final jobs = await repository.jobs();
+        list.stop();
+        expect(jobs.length, 2000);
+        debugPrint('API23_PERF job_list_ms ${list.elapsedMilliseconds}');
+
+        final customersWatch = Stopwatch()..start();
+        expect((await repository.customers('')).length, 500);
+        customersWatch.stop();
+        debugPrint(
+          'API23_PERF customer_list_ms ${customersWatch.elapsedMilliseconds}',
+        );
+
+        final reportWatch = Stopwatch()..start();
+        final report = await ReportService(repository).work((
+          kind: WorkReport.work,
+          start: null,
+          end: null,
+        ), NumberFormat.latin);
+        reportWatch.stop();
+        expect(report.rows.length, 2000);
+        debugPrint(
+          'API23_PERF work_report_ms ${reportWatch.elapsedMilliseconds}',
+        );
+
+        final statementWatch = Stopwatch()..start();
+        final statement = await StatementQueries(
+          db,
+        ).statementFor(1, start: '2026-01-01', end: '2026-12-31');
+        statementWatch.stop();
+        debugPrint(
+          'API23_PERF statement_ms ${statementWatch.elapsedMilliseconds} lines=${statement.lines.length}',
+        );
+
+        final pdfWatch = Stopwatch()..start();
+        final pdf = await renderReport(report);
+        pdfWatch.stop();
+        debugPrint(
+          'API23_PERF report_pdf_ms ${pdfWatch.elapsedMilliseconds} bytes=${pdf.length}',
+        );
+
+        final statementPdfWatch = Stopwatch()..start();
+        final statementPdf = await renderReport(
+          ReportDocument(
+            slug: 'statement',
+            title: 'كشف حساب',
+            period: '2026',
+            columns: const ['التاريخ', 'البيان', 'المبلغ'],
+            rows: [
+              for (final line in statement.lines)
+                [line.date, line.label, egp(line.amount)],
             ],
-          );
-          payments[customer] = (payments[customer] ?? 0) + amount;
+            totals: [('الرصيد', egp(statement.closingBalance))],
+          ),
+        );
+        statementPdfWatch.stop();
+        debugPrint(
+          'API23_PERF statement_pdf_ms ${statementPdfWatch.elapsedMilliseconds} bytes=${statementPdf.length}',
+        );
+
+        final service = BackupService(handle);
+        final backupWatch = Stopwatch()..start();
+        final bytes = await service.build();
+        backupWatch.stop();
+        debugPrint(
+          'API23_PERF backup_ms ${backupWatch.elapsedMilliseconds} bytes=${bytes.length}',
+        );
+
+        final restoreWatch = Stopwatch()..start();
+        final restored = await service.restore(bytes);
+        restoreWatch.stop();
+        expect(restored.payments.length, 2500);
+        debugPrint('API23_PERF restore_ms ${restoreWatch.elapsedMilliseconds}');
+
+        // No double counting and no drift at scale.
+        var receivables = 0;
+        var advances = 0;
+        for (var c = 1; c <= 500; c++) {
+          final balance = (jobTotals[c] ?? 0) - (payments[c] ?? 0);
+          if (balance > 0) {
+            receivables += balance;
+          } else {
+            advances -= balance;
+          }
         }
-        for (var v = 1; v <= 500; v++) {
-          final deposit = v.isOdd;
-          final amount = deposit ? 5000 : 1000;
-          vaultNet += deposit ? amount : -amount;
-          await db.customStatement(
-            'INSERT INTO vault_transactions(id,type,amount,category,category_normalized,transaction_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
-            [
-              v,
-              deposit ? 'deposit' : 'withdrawal',
-              amount,
-              deposit ? 'دخل العمل' : null,
-              deposit ? 'دخل العمل' : null,
-              '2026-03-01',
-              stamp,
-              stamp,
-            ],
-          );
-        }
-      });
-      seed.stop();
-      debugPrint('API23_PERF seed_5000_ms ${seed.elapsedMilliseconds}');
-
-      final repository = AppRepository(db);
-      final list = Stopwatch()..start();
-      final jobs = await repository.jobs();
-      list.stop();
-      expect(jobs.length, 2000);
-      debugPrint('API23_PERF job_list_ms ${list.elapsedMilliseconds}');
-
-      final customersWatch = Stopwatch()..start();
-      expect((await repository.customers('')).length, 500);
-      customersWatch.stop();
-      debugPrint(
-        'API23_PERF customer_list_ms ${customersWatch.elapsedMilliseconds}',
-      );
-
-      final reportWatch = Stopwatch()..start();
-      final report = await ReportService(repository).work((
-        kind: WorkReport.work,
-        start: null,
-        end: null,
-      ), NumberFormat.latin);
-      reportWatch.stop();
-      expect(report.rows.length, 2000);
-      debugPrint(
-        'API23_PERF work_report_ms ${reportWatch.elapsedMilliseconds}',
-      );
-
-      final statementWatch = Stopwatch()..start();
-      final statement = await StatementQueries(
-        db,
-      ).statementFor(1, start: '2026-01-01', end: '2026-12-31');
-      statementWatch.stop();
-      debugPrint(
-        'API23_PERF statement_ms ${statementWatch.elapsedMilliseconds} lines=${statement.lines.length}',
-      );
-
-      final pdfWatch = Stopwatch()..start();
-      final pdf = await renderReport(report);
-      pdfWatch.stop();
-      debugPrint(
-        'API23_PERF report_pdf_ms ${pdfWatch.elapsedMilliseconds} bytes=${pdf.length}',
-      );
-
-      final statementPdfWatch = Stopwatch()..start();
-      final statementPdf = await renderReport(
-        ReportDocument(
-          slug: 'statement',
-          title: 'كشف حساب',
-          period: '2026',
-          columns: const ['التاريخ', 'البيان', 'المبلغ'],
-          rows: [
-            for (final line in statement.lines)
-              [line.date, line.label, egp(line.amount)],
-          ],
-          totals: [('الرصيد', egp(statement.closingBalance))],
-        ),
-      );
-      statementPdfWatch.stop();
-      debugPrint(
-        'API23_PERF statement_pdf_ms ${statementPdfWatch.elapsedMilliseconds} bytes=${statementPdf.length}',
-      );
-
-      final service = BackupService(handle);
-      final backupWatch = Stopwatch()..start();
-      final bytes = await service.build();
-      backupWatch.stop();
-      debugPrint(
-        'API23_PERF backup_ms ${backupWatch.elapsedMilliseconds} bytes=${bytes.length}',
-      );
-
-      final restoreWatch = Stopwatch()..start();
-      final restored = await service.restore(bytes);
-      restoreWatch.stop();
-      expect(restored.payments.length, 2500);
-      debugPrint('API23_PERF restore_ms ${restoreWatch.elapsedMilliseconds}');
-
-      // No double counting and no drift at scale.
-      var receivables = 0;
-      var advances = 0;
-      for (var c = 1; c <= 500; c++) {
-        final balance = (jobTotals[c] ?? 0) - (payments[c] ?? 0);
-        if (balance > 0) {
-          receivables += balance;
-        } else {
-          advances -= balance;
-        }
+        // The restore reopened the database, so these checks read the current
+        // connection rather than the one captured before it.
+        final reopened = handle.current;
+        expect(await reopened.balances(), (
+          receivables: receivables,
+          advances: advances,
+        ));
+        expect(await reopened.vaultBalance(), vaultNet);
+        debugPrint(
+          'API23_PERF balances_ok receivables=$receivables advances=$advances vault=$vaultNet',
+        );
+      } finally {
+        if (handle.isOpen) await handle.close();
+        await dir.delete(recursive: true);
       }
-      // The restore reopened the database, so these checks read the current
-      // connection rather than the one captured before it.
-      final reopened = handle.current;
-      expect(await reopened.balances(), (
-        receivables: receivables,
-        advances: advances,
-      ));
-      expect(await reopened.vaultBalance(), vaultNet);
-      debugPrint(
-        'API23_PERF balances_ok receivables=$receivables advances=$advances vault=$vaultNet',
-      );
-    } finally {
-      if (handle.isOpen) await handle.close();
-      await dir.delete(recursive: true);
-    }
-  });
+    });
+  }
 
   {
     final auth = LocalAuthentication();
