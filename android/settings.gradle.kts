@@ -11,6 +11,10 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
+        // Google's Maven Central mirror answers when repo.maven.apache.org
+        // rate limits CI runners with HTTP 429; the canonical repositories stay
+        // as fallbacks.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         google()
         mavenCentral()
         gradlePluginPortal()

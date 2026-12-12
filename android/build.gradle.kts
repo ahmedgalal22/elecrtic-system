@@ -1,5 +1,7 @@
 allprojects {
     repositories {
+        // See settings.gradle.kts: the mirror absorbs Maven Central 429s.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         google()
         mavenCentral()
     }
