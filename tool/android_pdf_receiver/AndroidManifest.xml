@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.electrician.test.pdfreceiver">
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="23" />
+  <application android:label="PDF Verification" android:allowBackup="false">
+    <activity android:name=".PdfReceiverActivity" android:exported="true">
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/pdf"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/pdf"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

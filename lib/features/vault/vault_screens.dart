@@ -7,6 +7,8 @@ import '../../core/database/settings_store.dart';
 import '../../core/database/vault_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../finance_reports/report_service.dart';
+import '../pdf/pdf_actions.dart';
 
 final vaultBalanceProvider = FutureProvider.autoDispose<int>(
   (ref) async => (await ref.watch(vaultRepositoryProvider.future)).balance(),
@@ -541,6 +543,14 @@ class _VaultReportScreenState extends ConsumerState<VaultReportScreen> {
               ),
             ],
             data: (report) => [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: PdfActions(
+                    ReportService.vault(report, selected, format),
+                  ),
+                ),
+              ),
               SliverToBoxAdapter(
                 child: Card(
                   margin: const EdgeInsets.all(12),

@@ -6,6 +6,8 @@ import '../../core/database/collections_repository.dart';
 import '../../core/database/statement_queries.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../finance_reports/report_service.dart';
+import '../pdf/pdf_actions.dart';
 import '../customers/customer_screens.dart';
 
 class CustomerBalanceNotice extends ConsumerWidget {
@@ -234,6 +236,21 @@ class _StatementState extends ConsumerState<StatementScreen> {
                 ),
               ],
               data: (data) => [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: PdfActions(
+                      ReportService.statement(
+                        customer,
+                        data,
+                        from,
+                        to,
+                        cancelled,
+                        format,
+                      ),
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: ListTile(
                     title: const Text('الرصيد الافتتاحي'),

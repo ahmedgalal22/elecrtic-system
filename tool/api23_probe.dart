@@ -19,6 +19,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:electrician/features/pdf/report_document.dart';
+import 'package:electrician/features/pdf/pdf_actions.dart';
+import 'package:flutter/services.dart';
 
 import '../test/support/pdf_probe.dart';
 import '../test/support/schema_probe.dart';
@@ -468,5 +472,54 @@ Future<void> main() async {
       await screen('/', 'حساباتي للكهربائي');
     },
   );
+  if (const bool.fromEnvironment('PDF_DEVICE_INTERACTION')) {
+    try {
+      final report = ReportDocument(
+        slug: 'android-probe',
+        title: 'اختبار تقارير حساباتي للكهربائي',
+        period: 'كل التواريخ',
+        columns: ['البيان', 'المبلغ'],
+        rows: [
+          ['خامة سلك نحاسي', '123.45 ج.م.'],
+        ],
+        totals: [('الإجمالي', '123.45 ج.م.')],
+      );
+      debugPrint('PDF_INTERACTION OPEN');
+      await performPdfAction(report, PdfAction.open);
+      await Future<void>.delayed(const Duration(seconds: 20));
+      debugPrint('PDF_INTERACTION SHARE');
+      await performPdfAction(report, PdfAction.share);
+      await Future<void>.delayed(const Duration(seconds: 9));
+      final original = await renderReport(report);
+      debugPrint('PDF_INTERACTION SAVE');
+      final location = await FilePicker.saveFile(
+        fileName: 'electrician-android-probe.pdf',
+        bytes: original,
+        mimeType: 'application/pdf',
+      );
+      check(
+        location != null && location.scheme == 'content',
+        'Expected SAF content URI',
+      );
+      debugPrint('PDF_INTERACTION PICK');
+      final picked = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      check(picked != null, 'Expected document re-selection');
+      expect(
+        sha256.convert(await picked!.readAsBytes()).toString(),
+        sha256.convert(original).toString(),
+      );
+      debugPrint('PDF_INTERACTION SAF_BYTES_MATCH');
+      _passes++;
+    } on PlatformException catch (e) {
+      _failures++;
+      debugPrint('PDF_INTERACTION FAILED $e');
+    } catch (e) {
+      _failures++;
+      debugPrint('PDF_INTERACTION FAILED $e');
+    }
+  }
   debugPrint('API23_PROBE DONE pass=$_passes fail=$_failures');
 }

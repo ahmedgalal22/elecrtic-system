@@ -7,6 +7,8 @@ import '../../core/database/collections_repository.dart';
 import '../../core/database/materials_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../finance_reports/report_service.dart';
+import '../pdf/pdf_actions.dart';
 import '../jobs/job_screens.dart';
 
 final jobMaterialsProvider = FutureProvider.autoDispose
@@ -471,6 +473,14 @@ class _MaterialReportState extends ConsumerState<MaterialReportScreen> {
                     ),
                   ]
                 : [
+                    PdfActions(
+                      ReportService.materials(
+                        rows,
+                        selected.start,
+                        selected.end,
+                        format,
+                      ),
+                    ),
                     for (final row in rows)
                       Card(
                         child: ListTile(

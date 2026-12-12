@@ -20,3 +20,8 @@ Vault report display defaults, 2026-12-12:
 - §16.4–16.5: Start at all dates, all types and all categories; filters are optional and inclusive. Label the reported difference as the net of matching movements, separate from the all-time vault balance. No opening or carry-forward amount is invented.
 - Normalized category groups display the original of the lowest eligible ID. `NULL` is displayed as «بدون تصنيف».
 - §17 PDF export/open/share remains a separate phase. The vault phase makes no backup/restore claim.
+
+Reporting scope, 2026-12-12:
+
+- Dues and advances show the current full customer-account balances under §9, separately. They are not limited by a work/collection report's start/end dates. There is no historical as-of balance report in this release.
+- Every movement report displays its own applied period. The PDF receives the same dataset and display number format as the report screen.

@@ -31,3 +31,7 @@ Collections belong to customers rather than jobs, including future accounting da
 ## Personal vault
 
 The personal vault is separate from customer collections and job accounts. It has no opening balance. Its reports open at all dates and show the net of the selected movements, not an opening or carry-forward balance. PDF export and backup/restore are separate planned phases.
+
+## Reports and PDF
+
+Work, labour, cancelled work, collections, dues, advances, customers, materials, statements and the personal vault have offline Cairo-font PDF output. Save uses Android's document picker. Open uses a read-only URI for a separate PDF viewer; share opens the Android share sheet. Successful external handoffs use a private temporary export directory, with stale files pruned on subsequent exports. Confirm that a viewer is installed on the device. Backups are not part of this phase.
