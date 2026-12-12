@@ -5,7 +5,19 @@ printf 'Actual emulator API: %s\n' "$api"
 test "$api" = 23
 mkdir -p build/api23-evidence
 bash tool/android_pdf_receiver/install.sh
-flutter build apk --dart-define=PDF_DEVICE_INTERACTION=true --debug --no-pub --target-platform android-x64 --target tool/api23_probe.dart
+# Maven Central sometimes answers 429 while Gradle resolves the Kotlin plugin;
+# that is a transient network failure, so the build is retried before failing.
+for attempt in 1 2 3; do
+  if flutter build apk --dart-define=PDF_DEVICE_INTERACTION=true --debug --no-pub --target-platform android-x64 --target tool/api23_probe.dart; then
+    break
+  fi
+  printf 'APK build attempt %s failed; retrying in 30s\n' "$attempt"
+  sleep 30
+  if [ "$attempt" = 3 ]; then
+    printf 'APK build failed three times\n'
+    exit 1
+  fi
+done
 apk=build/app/outputs/flutter-apk/app-debug.apk
 bash tool/check_apk_sdk.sh "$apk"
 adb install -r "$apk"

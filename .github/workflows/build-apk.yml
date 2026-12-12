@@ -61,7 +61,12 @@ jobs:
           retention-days: 14
       - name: Build test-signed release APK
         run: |
-          flutter build apk --release --no-pub
+          for attempt in 1 2 3; do
+            if flutter build apk --release --no-pub; then break; fi
+            echo "release build attempt $attempt failed; retrying in 30s"
+            sleep 30
+            if [ "$attempt" = 3 ]; then exit 1; fi
+          done
           bash tool/check_apk_sdk.sh build/app/outputs/flutter-apk/app-release.apk
       - name: Audit permissions and backup policy in the merged manifest
         run: |
