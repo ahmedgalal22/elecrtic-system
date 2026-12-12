@@ -7,6 +7,7 @@ import '../../core/database/collections_repository.dart';
 import '../../core/database/ledger_store.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../../core/utils/text_limits.dart';
 import '../customers/customer_screens.dart';
 import '../materials/material_screens.dart' show materialReportProvider;
 
@@ -514,8 +515,16 @@ class _JobFormState extends ConsumerState<JobForm> {
               ),
             ],
           ),
-          _field(row.name, 'اسم الخامة', validator: requiredText),
-          _field(row.unit, 'الوحدة', validator: requiredText),
+          _field(
+            row.name,
+            'اسم الخامة',
+            validator: (v) => requiredLimitedText(v, nameTextLimit),
+          ),
+          _field(
+            row.unit,
+            'الوحدة',
+            validator: (v) => requiredLimitedText(v, unitTextLimit),
+          ),
           _field(
             row.quantity,
             'الكمية',
@@ -586,7 +595,7 @@ class _JobFormState extends ConsumerState<JobForm> {
                 title,
                 'عنوان العمل *',
                 key: const Key('job-title'),
-                validator: requiredText,
+                validator: (v) => requiredLimitedText(v, nameTextLimit),
               ),
               _field(
                 date,
@@ -598,8 +607,16 @@ class _JobFormState extends ConsumerState<JobForm> {
                   icon: const Icon(Icons.calendar_month),
                 ),
               ),
-              _field(description, 'الوصف'),
-              _field(notes, 'ملاحظات'),
+              _field(
+                description,
+                'الوصف',
+                validator: (v) => limitedText(v, longTextLimit),
+              ),
+              _field(
+                notes,
+                'ملاحظات',
+                validator: (v) => limitedText(v, longTextLimit),
+              ),
             ],
             if (fresh)
               DropdownButtonFormField<bool>(

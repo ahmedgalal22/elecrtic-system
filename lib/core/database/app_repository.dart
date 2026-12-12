@@ -7,14 +7,20 @@ import 'package:path_provider/path_provider.dart';
 
 import '../utils/money.dart';
 import 'app_database.dart';
+import 'database_handle.dart';
 import 'ledger_store.dart';
 import 'settings_store.dart';
 
-final databaseProvider = FutureProvider<AppDatabase>((ref) async {
+final databaseHandleProvider = FutureProvider<DatabaseHandle>((ref) async {
   final directory = await getApplicationSupportDirectory();
-  final db = AppDatabase.file(File('${directory.path}/electrician.sqlite'));
-  ref.onDispose(() => unawaited(db.close()));
-  return db;
+  final handle = DatabaseHandle(File('${directory.path}/electrician.sqlite'));
+  await handle.open();
+  ref.onDispose(() => unawaited(handle.close()));
+  return handle;
+});
+
+final databaseProvider = FutureProvider<AppDatabase>((ref) async {
+  return (await ref.watch(databaseHandleProvider.future)).current;
 });
 final numberFormatProvider = FutureProvider<NumberFormat>((ref) async {
   final db = await ref.watch(databaseProvider.future);

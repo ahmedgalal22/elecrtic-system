@@ -25,3 +25,16 @@ Reporting scope, 2026-12-12:
 
 - Dues and advances show the current full customer-account balances under §9, separately. They are not limited by a work/collection report's start/end dates. There is no historical as-of balance report in this release.
 - Every movement report displays its own applied period. The PDF receives the same dataset and display number format as the report screen.
+
+Text length limits, 2026-12-12 (approved by the main agent on the user's behalf):
+
+- §20.10(b) «النصوص ضمن حدود الطول» now has one policy used by both the entry screens and backup validation: customer, material and category names and job titles 200 characters, material unit 60, customer address 500, descriptions and notes 2,000.
+- Characters are counted as Unicode characters after trimming leading and trailing whitespace for validation only. Restored values are never trimmed, truncated or rewritten; an over-limit value is rejected with a clear message.
+- The approved phone rule stands: normalization only, no maximum length and no country-specific prefix.
+- The same limits are enforced in the central write path and in restore validation, so a stored row can always be backed up and restored.
+
+Backup verification framing, 2026-12-12:
+
+- §20.3 keeps portable JSON, not a raw SQLite image, so restore equivalence is proven on canonical portable content: the restored database must produce byte-identical `data.json` content. SQLite page layout, regenerated normalized columns and device-local settings are not part of that comparison.
+- The SHA-256 in §20.6 detects accidental corruption. A recomputed checksum is not evidence of authenticity, so any edited backup must still pass every structural, relationship and ledger check before the live database is touched.
+- `last_backup_at` stays device-local: it is never exported or imported, and a restore keeps the device's own recorded backup time.

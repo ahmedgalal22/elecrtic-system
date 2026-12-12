@@ -8,7 +8,13 @@ import 'schema_v1.dart';
 
 class AppDatabase extends GeneratedDatabase {
   AppDatabase(super.executor);
-  AppDatabase.file(File file) : this(NativeDatabase.createInBackground(file));
+  AppDatabase.file(File file)
+    : this(
+        NativeDatabase.createInBackground(
+          file,
+          setup: (database) => database.select('PRAGMA journal_mode = WAL'),
+        ),
+      );
   AppDatabase.memory() : this(NativeDatabase.memory());
 
   @override

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../utils/money.dart';
+import '../utils/text_limits.dart';
 import 'app_database.dart';
 
 const vaultDepositCategories = [
@@ -60,6 +61,10 @@ class LedgerStore {
     return value;
   }
 
+  /// Rejects over-limit text at the write path as well as in the forms, so no
+  /// screen can store a value the backup validator would refuse.
+  void _limit(String? value, int limit) => validateTextLength(value, limit);
+
   Future<int> createCustomer({
     required String name,
     String? phone,
@@ -67,6 +72,9 @@ class LedgerStore {
     String? notes,
   }) async {
     _requiredText(name, 'name');
+    _limit(name, nameTextLimit);
+    _limit(address, addressTextLimit);
+    _limit(notes, longTextLimit);
     final normalizedPhone = normalizePhone(phone);
     return _atomic(() async {
       final now = _now;
@@ -94,6 +102,9 @@ class LedgerStore {
     String? notes,
   }) => _atomic(() async {
     _requiredText(name, 'name');
+    _limit(name, nameTextLimit);
+    _limit(address, addressTextLimit);
+    _limit(notes, longTextLimit);
     await _update(
       'UPDATE customers SET name=?,name_normalized=?,phone=?,phone_normalized=?,address=?,notes=?,updated_at=? WHERE id=?',
       [
@@ -120,6 +131,9 @@ class LedgerStore {
     String? notes,
   }) => _atomic(() async {
     _requiredText(title, 'title');
+    _limit(title, nameTextLimit);
+    _limit(description, longTextLimit);
+    _limit(notes, longTextLimit);
     validateAccountingDate(date);
     _validateJob(labor, fixed, materials);
     final now = _now;
@@ -165,23 +179,25 @@ class LedgerStore {
     );
   }
 
-  Future<int> _insertMaterial(
-    int jobId,
-    MaterialDraft draft,
-    int now,
-  ) => _insert(
-    'INSERT INTO materials(job_id,name,name_normalized,quantity_milli,unit,unit_price,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
-    [
-      jobId,
-      draft.name,
-      normalizeArabic(draft.name),
-      draft.quantityMilli,
-      draft.unit,
-      draft.unitPrice,
-      now,
-      now,
-    ],
-  );
+  Future<int> _insertMaterial(int jobId, MaterialDraft draft, int now) {
+    _requiredText(draft.name, 'name');
+    _limit(draft.name, nameTextLimit);
+    _requiredText(draft.unit, 'unit');
+    _limit(draft.unit, unitTextLimit);
+    return _insert(
+      'INSERT INTO materials(job_id,name,name_normalized,quantity_milli,unit,unit_price,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
+      [
+        jobId,
+        draft.name,
+        normalizeArabic(draft.name),
+        draft.quantityMilli,
+        draft.unit,
+        draft.unitPrice,
+        now,
+        now,
+      ],
+    );
+  }
 
   Future<int> addMaterial(int jobId, MaterialDraft draft) => _atomic(() async {
     final job = await db
@@ -299,6 +315,9 @@ class LedgerStore {
     String? notes,
   }) => _atomic(() async {
     _requiredText(title, 'title');
+    _limit(title, nameTextLimit);
+    _limit(description, longTextLimit);
+    _limit(notes, longTextLimit);
     validateAccountingDate(date);
     await db.jobTotal(id);
     await _update(
@@ -317,6 +336,9 @@ class LedgerStore {
     String? notes,
   }) => _atomic(() async {
     _requiredText(title, 'title');
+    _limit(title, nameTextLimit);
+    _limit(description, longTextLimit);
+    _limit(notes, longTextLimit);
     validateAccountingDate(date);
     final job = await db
         .customSelect(
@@ -375,6 +397,7 @@ class LedgerStore {
   }) => _atomic(() async {
     validateAccountingDate(date);
     validateAmount(amount);
+    _limit(notes, longTextLimit);
     final now = _now;
     final id = await _insert(
       'INSERT INTO payments(customer_id,amount,payment_date,payment_method,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
@@ -464,6 +487,9 @@ class LedgerStore {
   }) => _atomic(() async {
     _validateVaultDate(date);
     validateAmount(amount);
+    _limit(category, nameTextLimit);
+    _limit(description, longTextLimit);
+    _limit(notes, longTextLimit);
     final normalized = _normalizedVaultCategory(type, category);
     final now = _now;
     final id = await _insert(

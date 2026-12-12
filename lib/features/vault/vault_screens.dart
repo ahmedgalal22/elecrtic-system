@@ -7,6 +7,7 @@ import '../../core/database/settings_store.dart';
 import '../../core/database/vault_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../../core/utils/text_limits.dart';
 import '../finance_reports/report_service.dart';
 import '../pdf/pdf_actions.dart';
 
@@ -343,6 +344,7 @@ class _VaultMovementFormState extends ConsumerState<VaultMovementForm> {
             key: const Key('vault-category'),
             controller: category,
             enabled: !busy,
+            validator: (v) => limitedText(v, nameTextLimit),
             decoration: InputDecoration(
               labelText: 'التصنيف (اختياري)',
               hintText: 'بدون تصنيف',
@@ -361,12 +363,14 @@ class _VaultMovementFormState extends ConsumerState<VaultMovementForm> {
           TextFormField(
             controller: description,
             enabled: !busy,
+            validator: (v) => limitedText(v, longTextLimit),
             decoration: const InputDecoration(labelText: 'الوصف'),
           ),
           TextFormField(
             controller: notes,
             enabled: !busy,
             maxLines: 3,
+            validator: (v) => limitedText(v, longTextLimit),
             decoration: const InputDecoration(labelText: 'ملاحظات'),
           ),
           if (error case final issue?)

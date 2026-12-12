@@ -22,6 +22,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:electrician/features/pdf/report_document.dart';
 import 'package:electrician/features/pdf/pdf_actions.dart';
+import 'package:electrician/core/database/database_handle.dart';
+import 'package:electrician/features/backup/backup_codec.dart';
+import 'package:electrician/features/backup/backup_service.dart';
+import 'package:electrician/features/backup/backup_snapshot.dart';
+import 'package:electrician/features/backup/restore_service.dart';
+import 'package:electrician/features/security/lock_gate.dart';
+import 'package:electrician/features/security/pin_service.dart';
+import 'package:electrician/features/security/secure_screen.dart';
 import 'package:flutter/services.dart';
 
 import '../test/support/pdf_probe.dart';
@@ -69,6 +77,69 @@ Future<void> probe(String name, Future<void> Function() body) async {
   }
 }
 
+Element? _findKey(String key) {
+  Element? found;
+  void walk(Element element) {
+    if (found != null) return;
+    if (element.widget.key == Key(key)) {
+      found = element;
+      return;
+    }
+    element.visitChildren(walk);
+  }
+
+  final root = WidgetsBinding.instance.rootElement;
+  if (root != null) walk(root);
+  return found;
+}
+
+bool _findText(String text) {
+  var found = false;
+  void walk(Element element) {
+    final widget = element.widget;
+    if (widget is Text && widget.data == text) found = true;
+    if (!found) element.visitChildren(walk);
+  }
+
+  final root = WidgetsBinding.instance.rootElement;
+  if (root != null) walk(root);
+  return found;
+}
+
+Future<bool> waitForKey(String key, {int attempts = 60}) async {
+  for (var i = 0; i < attempts; i++) {
+    if (_findKey(key) != null) return true;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  return false;
+}
+
+Future<bool> waitForText(String text, {int attempts = 60}) async {
+  for (var i = 0; i < attempts; i++) {
+    if (_findText(text)) return true;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  return false;
+}
+
+bool tapKey(String key) {
+  final element = _findKey(key);
+  final widget = element?.widget;
+  if (widget is ButtonStyleButton) {
+    final pressed = widget.onPressed;
+    if (pressed == null) return false;
+    pressed();
+    return true;
+  }
+  if (widget is IconButton) {
+    final pressed = widget.onPressed;
+    if (pressed == null) return false;
+    pressed();
+    return true;
+  }
+  return false;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   check(Platform.isAndroid, 'Run on Android');
@@ -84,9 +155,40 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const app.ElectricianApp(),
+      child: const LockGate(child: app.ElectricianApp()),
     ),
   );
+
+  final pins = PinService();
+  final restarted = await pins.hasPin();
+  if (restarted) {
+    await probe(
+      'a restart shows the lock screen before any app data',
+      () async {
+        check(
+          await waitForKey('lock-screen'),
+          'Lock screen missing after restart',
+        );
+        expect(_findText('حساباتي للكهربائي'), false);
+        debugPrint('API23_PROBE LOCK_SCREEN_SHOWN');
+        // Hold the locked screen long enough for the host to capture it.
+        await Future<void>.delayed(const Duration(seconds: 8));
+      },
+    );
+    await probe('the stored PIN unlocks the app after a restart', () async {
+      for (final digit in '1234'.split('')) {
+        check(tapKey('pin-key-$digit'), 'Missing PIN key $digit');
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+      check(tapKey('pin-submit'), 'Missing PIN submit');
+      check(
+        await waitForText('حساباتي للكهربائي'),
+        'The app did not unlock with the stored PIN',
+      );
+      await pins.removePin();
+      expect(await pins.hasPin(), false);
+    });
+  }
 
   await probe(
     'private Android directory and Keystore read/write/delete',
@@ -472,7 +574,143 @@ Future<void> main() async {
       await screen('/', 'حساباتي للكهربائي');
     },
   );
-  if (const bool.fromEnvironment('PDF_DEVICE_INTERACTION')) {
+  await probe(
+    'backup, restore, tamper refusal and crash recovery use real device files',
+    () async {
+      final dir = await (await getApplicationSupportDirectory()).createTemp(
+        'backup_probe',
+      );
+      final live = File('${dir.path}/electrician.sqlite');
+      final handle = DatabaseHandle(live);
+      await handle.open();
+      String digest(BackupSnapshot snapshot) =>
+          sha256.convert(snapshot.canonicalBytes()).toString();
+      try {
+        final store = LedgerStore(handle.current);
+        final customer = await store.createCustomer(
+          name: 'عميل النسخ الاحتياطي',
+          phone: '2015550001',
+        );
+        await store.createJob(
+          customerId: customer,
+          title: 'عمل النسخ',
+          date: '2026-12-12',
+          labor: 12345,
+        );
+        await store.createVaultEntry(
+          type: 'deposit',
+          amount: 5000,
+          date: '2026-12-12',
+        );
+        final service = BackupService(handle);
+        final bytes = await service.build();
+        final backup = File('${dir.path}/backup.zip');
+        await backup.writeAsBytes(bytes, flush: true);
+        expect(await backup.length(), bytes.length);
+        final before = await snapshotFromDatabase(handle.current);
+
+        await store.createCustomer(name: 'عميل بعد النسخة');
+        final restored = await service.restore(await backup.readAsBytes());
+        expect(restored.customers.length, 1);
+        expect(
+          digest(await snapshotFromDatabase(handle.current)),
+          digest(before),
+        );
+        expect(await handle.current.vaultBalance(), 5000);
+        expect(handle.isOpen, true);
+
+        final broken = Uint8List.fromList(bytes);
+        broken[broken.length - 40] = broken[broken.length - 40] ^ 0xff;
+        var refused = false;
+        try {
+          await service.restore(broken);
+        } on BackupException {
+          refused = true;
+        }
+        check(refused, 'A tampered backup was accepted');
+        expect(
+          digest(await snapshotFromDatabase(handle.current)),
+          digest(before),
+        );
+
+        await handle.close();
+        await live.rename('${live.path}$oldSuffix');
+        await File(
+          '${live.path}$stagingSuffix',
+        ).writeAsBytes([1, 2, 3, 4], flush: true);
+        await File(
+          '${live.path}$journalSuffix',
+        ).writeAsString('{"phase":"old-moved"}', flush: true);
+        expect(await recoverInterruptedRestore(live), true);
+        await handle.open();
+        expect(
+          digest(await snapshotFromDatabase(handle.current)),
+          digest(before),
+        );
+        debugPrint('API23_BACKUP_DIGEST ${digest(before)}');
+      } finally {
+        if (handle.isOpen) await handle.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  await probe(
+    'PIN derivation, lockout and secure storage on the device',
+    () async {
+      await pins.removePin();
+      final setup = Stopwatch()..start();
+      await pins.setPin('1234');
+      setup.stop();
+      debugPrint('API23_PIN_SETUP_MS ${setup.elapsedMilliseconds}');
+      final watch = Stopwatch()..start();
+      final good = await pins.verify('1234');
+      watch.stop();
+      debugPrint('API23_PIN_VERIFY_MS ${watch.elapsedMilliseconds}');
+      expect(good.ok, true);
+      expect((await pins.verify('9999')).ok, false);
+      for (var i = 0; i < 4; i++) {
+        await pins.verify('0000');
+      }
+      final blocked = await PinService().blockedFor();
+      check(blocked > Duration.zero, 'No lockout after repeated failures');
+      debugPrint('API23_PIN_LOCKOUT_SECONDS ${blocked.inSeconds}');
+      await pins.clearAttempts();
+      expect((await PinService().verify('1234')).ok, true);
+      expect(await pins.biometricEnabled(), false);
+    },
+  );
+
+  await probe('FLAG_SECURE channel responds on API 23', () async {
+    await setSecureScreen(true);
+    await setSecureScreen(false);
+  });
+
+  if (!restarted) {
+    final auth = LocalAuthentication();
+    final enrolled = await auth.getAvailableBiometrics();
+    debugPrint('API23_BIOMETRIC enrolled=$enrolled');
+    if (enrolled.isEmpty) {
+      // Nothing is enrolled on a stock emulator image; this is reported as
+      // unverified rather than passed.
+      debugPrint('API23_BIOMETRIC UNVERIFIED no-enrolled-credential');
+    } else {
+      await probe('biometric unlock with an enrolled finger', () async {
+        debugPrint('API23_BIOMETRIC PROMPT');
+        final accepted = await auth.authenticate(
+          localizedReason: 'افتح التطبيق بالبصمة',
+          options: const AuthenticationOptions(
+            biometricOnly: true,
+            stickyAuth: true,
+          ),
+        );
+        debugPrint('API23_BIOMETRIC RESULT $accepted');
+        check(accepted, 'The enrolled finger was not accepted');
+      });
+    }
+  }
+
+  if (const bool.fromEnvironment('PDF_DEVICE_INTERACTION') && !restarted) {
     try {
       final report = ReportDocument(
         slug: 'android-probe',
@@ -519,5 +757,7 @@ Future<void> main() async {
       debugPrint('PDF_INTERACTION FAILED $e');
     }
   }
+  await pins.setPin('1234');
+  debugPrint('API23_PROBE PIN_CONFIGURED');
   debugPrint('API23_PROBE DONE pass=$_passes fail=$_failures');
 }

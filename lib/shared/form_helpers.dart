@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/utils/money.dart';
+import '../core/utils/text_limits.dart';
 import '../core/database/settings_store.dart';
 import '../core/database/ledger_store.dart' show VaultCategoryMismatch;
 
@@ -8,7 +9,14 @@ String? optionalText(String value) =>
     value.trim().isEmpty ? null : value.trim();
 String? requiredText(String? value) =>
     optionalText(value ?? '') == null ? 'هذا الحقل مطلوب' : null;
+
+/// Length-aware validators (V2.2 §20.10 b). Values are rejected, never cut.
+String? requiredLimitedText(String? value, int limit) =>
+    requiredLimited(value, limit);
+String? limitedText(String? value, int limit) => lengthProblem(value, limit);
+
 String errorMessage(Object error) {
+  if (error is TextTooLong) return error.message;
   if (error is MoneyException) return error.message;
   if (error is FormatException) return error.message;
   if (error is VaultCategoryMismatch) return 'التصنيف لا يناسب نوع الحركة';

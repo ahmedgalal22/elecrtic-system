@@ -7,6 +7,7 @@ import '../../core/database/collections_repository.dart';
 import '../../core/database/materials_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../../core/utils/text_limits.dart';
 import '../finance_reports/report_service.dart';
 import '../pdf/pdf_actions.dart';
 import '../jobs/job_screens.dart';
@@ -305,14 +306,14 @@ class _MaterialFormState extends ConsumerState<MaterialForm> {
             key: const Key('material-name'),
             controller: name,
             enabled: !saving,
-            validator: requiredText,
+            validator: (v) => requiredLimitedText(v, nameTextLimit),
             decoration: const InputDecoration(labelText: 'اسم الخامة *'),
           ),
           TextFormField(
             key: const Key('material-unit'),
             controller: unit,
             enabled: !saving,
-            validator: requiredText,
+            validator: (v) => requiredLimitedText(v, unitTextLimit),
             decoration: const InputDecoration(
               labelText: 'الوحدة *',
               hintText: 'مثال: متر',

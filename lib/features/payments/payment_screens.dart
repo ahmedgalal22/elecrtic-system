@@ -6,6 +6,7 @@ import '../../core/database/app_repository.dart';
 import '../../core/database/collections_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../../core/utils/text_limits.dart';
 import '../customers/customer_screens.dart';
 
 final paymentListProvider = FutureProvider.autoDispose
@@ -285,6 +286,7 @@ class _PaymentFormState extends ConsumerState<PaymentForm> {
               controller: notes,
               enabled: !busy,
               maxLines: 3,
+              validator: (v) => limitedText(v, longTextLimit),
               decoration: const InputDecoration(labelText: 'ملاحظات'),
             ),
             if (issue case final message?)

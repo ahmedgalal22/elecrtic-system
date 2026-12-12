@@ -8,6 +8,7 @@ import '../../core/database/collections_repository.dart';
 import '../payments/payment_screens.dart' show paymentListProvider;
 import '../statements/statement_screens.dart' show CustomerBalanceNotice;
 import '../../shared/form_helpers.dart';
+import '../../core/utils/text_limits.dart';
 import '../materials/material_screens.dart' show materialReportProvider;
 
 final customersProvider = FutureProvider.autoDispose
@@ -309,7 +310,7 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
             key: const Key('customer-name'),
             controller: name,
             enabled: !saving,
-            validator: requiredText,
+            validator: (v) => requiredLimitedText(v, nameTextLimit),
             decoration: const InputDecoration(labelText: 'اسم العميل *'),
           ),
           TextFormField(
@@ -331,12 +332,14 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
           TextFormField(
             controller: address,
             enabled: !saving,
+            validator: (v) => limitedText(v, addressTextLimit),
             decoration: const InputDecoration(labelText: 'العنوان'),
           ),
           TextFormField(
             controller: notes,
             enabled: !saving,
             maxLines: 3,
+            validator: (v) => limitedText(v, longTextLimit),
             decoration: const InputDecoration(labelText: 'ملاحظات'),
           ),
           if (error case final message?)

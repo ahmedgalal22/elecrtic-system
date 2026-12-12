@@ -12,10 +12,13 @@ import 'features/payments/payment_screens.dart';
 import 'features/statements/statement_screens.dart';
 import 'features/vault/vault_screens.dart';
 import 'features/finance_reports/report_screens.dart';
+import 'features/security/lock_gate.dart';
+import 'features/settings/settings_screen.dart';
 
 const appName = 'حساباتي للكهربائي';
 
-void main() => runApp(const ProviderScope(child: ElectricianApp()));
+void main() =>
+    runApp(const ProviderScope(child: LockGate(child: ElectricianApp())));
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -47,6 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/reports', builder: (_, _) => const WorkReportsScreen()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: '/material-report',
         builder: (_, _) => const MaterialReportScreen(),

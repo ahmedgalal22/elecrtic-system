@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../settings/settings_screen.dart';
 import '../statements/statement_screens.dart';
 import '../vault/vault_screens.dart';
 
@@ -18,13 +19,26 @@ class HomeShell extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsetsDirectional.fromSTEB(24, 40, 24, 24),
               children: [
-                Text(
-                  'حساباتي للكهربائي',
-                  style: theme.textTheme.headlineMedium,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'حساباتي للكهربائي',
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('open-settings'),
+                      tooltip: 'الإعدادات',
+                      onPressed: () => context.push('/settings'),
+                      icon: const Icon(Icons.settings_outlined),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Text('نسخة اختبارية', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 16),
+                const BackupReminderBanner(),
                 const BalanceSummaryCard(),
                 const SizedBox(height: 28),
                 FilledButton.icon(
