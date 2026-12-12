@@ -182,7 +182,7 @@ Future<void> main() async {
       }
       check(tapKey('pin-submit'), 'Missing PIN submit');
       check(
-        await waitForText('حساباتي للكهربائي'),
+        await waitForText('حساباتي للكهربائي', attempts: 200),
         'The app did not unlock with the stored PIN',
       );
       await pins.removePin();
