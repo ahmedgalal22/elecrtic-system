@@ -1,4 +1,4 @@
-name: Build Android test APK
+name: Flutter Android compatibility and test APK
 
 on:
   push:
@@ -8,45 +8,72 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  api23:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       CI: 'true'
-      EXPO_NO_TELEMETRY: '1'
     steps:
-      - name: Check out source
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Set up Java 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK and install packages
+      - name: Install Flutter with Android API 23 engine support
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.38.10'
+          channel: stable
+          cache: true
+      - name: Install Android SDK tools
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1'
-      - name: Install and check JavaScript dependencies
+          packages: 'platform-tools platforms;android-36 platforms;android-37.2 build-tools;37.0.0 ndk;28.2.13676358'
+      - name: Format, analyze and run host tests
         run: |
-          npm ci
-          npm run typecheck
-      - name: Generate Android project
-        run: npx expo prebuild --platform android --no-install
-      - name: Assemble release variant with test signing
-        working-directory: android
-        run: ./gradlew --no-daemon :app:assembleRelease
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test integration_test
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter expanded
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run probes on Android API 23
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 23
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            echo "Actual emulator API: $api"
+            test "$api" = 23
+            flutter test --no-pub --reporter expanded -d emulator-5554 integration_test/api23_compatibility_test.dart
+            mkdir -p build/api23-evidence
+            adb shell am force-stop com.ahmedgalal.electrician
+            adb shell am start -W -n com.ahmedgalal.electrician/.MainActivity
+            sleep 4
+            adb exec-out screencap -p > build/api23-evidence/arabic-shell.png
+      - name: Upload emulator evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: api23-shell-evidence
+          path: build/api23-evidence/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build test-signed release APK
+        run: flutter build apk --release --no-pub
       - name: Upload test APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: elecrtic-system-android-test-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: electrician-compatibility-test-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

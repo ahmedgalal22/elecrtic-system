@@ -1,17 +1,14 @@
-# حسابات الكهربائي
+# حساباتي للكهربائي
 
-أساس تطبيق أندرويد باللغة العربية يعمل بدون إنترنت. النسخة الأولية تعرض شاشة رئيسية وتفتح قاعدة SQLite محلية، ولا تشمل شاشات العملاء أو الحسابات بعد.
+أساس تطبيق أندرويد عربي يعمل بدون اتصال. هذه نسخة اختبار توافق وليست جاهزة للبيع أو لحفظ بيانات حقيقية. لا تحتوي على شاشات محاسبية أو مخطط قاعدة البيانات الفعلي.
 
-## التشغيل محليًا
+## الاختبار
 
-يتطلب Node.js 22 وJava 17 وAndroid SDK مع جهاز أندرويد أو محاكي.
+- Flutter 3.38.10 وJDK 17؛ إعداد Android هو minSdk 23 وtargetSdk 37 وcompileSdk 37.2.
+- `flutter pub get --enforce-lockfile` ثم `flutter analyze --no-pub` و`flutter test --no-pub`.
+- تختبر GitHub Actions التشغيل على محاكي Android API 23. حزمة APK الناتجة موقعة بمفتاح اختبار، وليست للتوزيع النهائي.
+- اختبارات التوافق تستخدم بيانات مصطنعة فقط. فحص واجهة البصمة لا يثبت قبول بصمة مسجلة. فتح ملف PDF ومشاركته عبر تطبيق آخر واختيار ملف عبر SAF تحتاج اختبارًا عمليًا منفصلًا قبل اعتماد التوافق. اختبارات النسخ والاستعادة لا تستخدم قاعدة بيانات حقيقية في هذه المرحلة.
 
-```sh
-npm ci
-npm run typecheck
-npm run android
-```
+## Toolchain notes
 
-## بناء APK تجريبي
-
-يبني GitHub Actions حزمة APK عند الدفع إلى فرع `main`. بعد نجاح التشغيل، نزّل `elecrtic-system-android-test-apk` من قسم Artifacts في صفحة التشغيل. هذا إصدار اختبار موقّع بمفتاح تجريبي، وليس للنشر أو للتوزيع النهائي. لا تُدخل بيانات عملاء حقيقية في هذه النسخة.
+Flutter is pinned because the upstream engine raises its Android floor to API 24 in Flutter 3.41. Review the availability and support status of the pinned Android plugins before distribution; do not upgrade dependencies without repeating device compatibility tests. The included Cairo font instances are covered by the bundled SIL Open Font License.
