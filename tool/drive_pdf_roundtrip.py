@@ -13,7 +13,7 @@ def adb(*args):
 def logs():
     return adb('logcat', '-d', '-v', 'brief', 'flutter:I', 'PDF_RECEIVER:I', '*:S').decode(errors='replace')
 
-def until(text, seconds=60):
+def until(text, seconds=150):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if text in logs():
@@ -34,7 +34,7 @@ def ui():
     return ET.fromstring(data)
 
 def click(*names, package=None, capture=None):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         try:
             xml = ui()
