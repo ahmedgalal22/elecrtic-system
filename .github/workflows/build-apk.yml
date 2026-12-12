@@ -68,13 +68,6 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
           done
           bash tool/check_apk_sdk.sh build/app/outputs/flutter-apk/app-release.apk
-      - name: Audit permissions and backup policy in the merged manifest
-        run: |
-          merged=$(find android/app/build/intermediates/merged_manifests -name AndroidManifest.xml | head -1)
-          printf 'merged manifest: %s\n' "$merged"
-          cat "$merged"
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
-          "$aapt" dump permissions build/app/outputs/flutter-apk/app-release.apk
       - name: Upload test APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -83,3 +76,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+      - name: Audit permissions and backup policy of the release APK
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          printf 'aapt: %s\n' "$aapt"
+          "$aapt" dump permissions "$apk"
+          printf '\n--- manifest flags ---\n'
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml | grep -iE 'allowBackup|dataExtractionRules|fullBackupContent|uses-permission|uses-feature' || true
+          printf '\n--- merged manifest (when Gradle keeps it) ---\n'
+          merged=$(find android/app/build/intermediates -name AndroidManifest.xml 2>/dev/null | grep -i merged | head -1 || true)
+          printf 'merged manifest: %s\n' "${merged:-not kept by this AGP version}"
+          if [ -n "$merged" ]; then cat "$merged"; fi
