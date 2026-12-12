@@ -63,6 +63,13 @@ jobs:
         run: |
           flutter build apk --release --no-pub
           bash tool/check_apk_sdk.sh build/app/outputs/flutter-apk/app-release.apk
+      - name: Audit permissions and backup policy in the merged manifest
+        run: |
+          merged=$(find android/app/build/intermediates/merged_manifests -name AndroidManifest.xml | head -1)
+          printf 'merged manifest: %s\n' "$merged"
+          cat "$merged"
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          "$aapt" dump permissions build/app/outputs/flutter-apk/app-release.apk
       - name: Upload test APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:

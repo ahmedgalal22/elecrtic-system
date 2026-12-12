@@ -1,0 +1,6 @@
+# Copy to android/key.properties on the machine that signs the release build.
+# The real file is ignored by git; keep the keystore outside the repository.
+storeFile=/absolute/path/to/electrician-release.jks
+storePassword=the keystore password
+keyAlias=electrician
+keyPassword=the key password (same as the keystore password for PKCS12)
