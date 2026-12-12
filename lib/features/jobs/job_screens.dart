@@ -7,6 +7,7 @@ import '../../core/database/ledger_store.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
 import '../customers/customer_screens.dart';
+import '../materials/material_screens.dart' show materialReportProvider;
 
 final jobsProvider = FutureProvider.autoDispose
     .family<List<JobRecord>, ({int? customer, String query})>(
@@ -139,7 +140,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         action: remove
             ? 'حذف نهائي'
             : next
-            ? 'إلغاء العمل'
+            ? 'تأكيد إلغاء العمل'
             : 'إعادة التفعيل',
       )) {
         return;
@@ -151,6 +152,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         await ledger.setJobCancelled(job.id, next);
       }
       ref.invalidate(jobsProvider);
+      ref.invalidate(materialReportProvider);
       if (mounted && remove) {
         context.pop();
       } else if (mounted) {
@@ -242,6 +244,13 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       : () => context.push('/jobs/${job.id}/edit'),
                   child: const Text('تعديل العمل'),
                 ),
+                if (!job.fixed)
+                  OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : () => context.push('/jobs/${job.id}/materials'),
+                    child: const Text('خامات العمل'),
+                  ),
                 OutlinedButton(
                   onPressed: busy
                       ? null
@@ -452,6 +461,7 @@ class _JobFormState extends ConsumerState<JobForm> {
         );
       }
       ref.invalidate(jobsProvider);
+      ref.invalidate(materialReportProvider);
       if (job != null) ref.invalidate(jobProvider(job.id));
       if (mounted) context.pop();
     } catch (e) {

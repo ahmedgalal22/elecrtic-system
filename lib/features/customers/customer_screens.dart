@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/database/app_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
+import '../materials/material_screens.dart' show materialReportProvider;
 
 final customersProvider = FutureProvider.autoDispose
     .family<List<CustomerRecord>, String>(
@@ -119,6 +120,7 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
         repositoryProvider.future,
       )).ledger.deleteCustomer(widget.id);
       ref.invalidate(customersProvider);
+      ref.invalidate(materialReportProvider);
       if (mounted) context.go('/customers');
     } catch (e) {
       if (mounted) setState(() => problem = errorMessage(e));

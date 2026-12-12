@@ -10,6 +10,7 @@ import 'package:electrician/main.dart' as app;
 import 'package:electrician/core/database/app_database.dart';
 import 'package:electrician/core/database/app_repository.dart';
 import 'package:electrician/core/database/ledger_store.dart';
+import 'package:electrician/core/database/materials_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -238,6 +239,27 @@ Future<void> main() async {
       }
     },
   );
+  final router = container.read(app.routerProvider);
+  Future<void> screen(String route, String label) async {
+    router.go(route);
+    for (var i = 0; i < 45; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      var found = false;
+      void walk(Element element) {
+        final widget = element.widget;
+        if (widget is Text && widget.data == label) found = true;
+        element.visitChildren(walk);
+      }
+
+      final root = WidgetsBinding.instance.rootElement;
+      if (root != null) {
+        walk(root);
+      }
+      if (found) return;
+    }
+    throw StateError('Could not see expected screen label after route $route');
+  }
+
   await probe(
     'customer and job routes load real SQLite data on device',
     () async {
@@ -252,29 +274,6 @@ Future<void> main() async {
         date: '2026-12-12',
         fixed: 2000,
       );
-      final router = container.read(app.routerProvider);
-      Future<void> screen(String route, String label) async {
-        router.go(route);
-        for (var i = 0; i < 45; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          var found = false;
-          void walk(Element element) {
-            final widget = element.widget;
-            if (widget is Text && widget.data == label) found = true;
-            element.visitChildren(walk);
-          }
-
-          final root = WidgetsBinding.instance.rootElement;
-          if (root != null) {
-            walk(root);
-          }
-          if (found) return;
-        }
-        throw StateError(
-          'Could not see expected screen label after route $route',
-        );
-      }
-
       await screen('/customers/$id', 'عميل التوافق');
       await screen('/customers/$id/edit', 'تعديل العميل');
       await screen('/jobs?customer=$id', 'تركيب تجريبي');
@@ -292,6 +291,66 @@ Future<void> main() async {
       await store.deleteCustomer(id);
       expect((await AppRepository(database).customers('')).isEmpty, true);
       expect((await AppRepository(database).jobs()).isEmpty, true);
+      await screen('/', 'حساباتي للكهربائي');
+    },
+  );
+  await probe(
+    'material add/edit/delete and grouped dates use device SQLite',
+    () async {
+      final store = LedgerStore(database);
+      final customer = await store.createCustomer(name: 'عميل مواد التوافق');
+      final j1 = await store.createJob(
+        customerId: customer,
+        title: 'مواد التجربة',
+        date: '2026-12-12',
+        labor: 5,
+      );
+      final j2 = await store.createJob(
+        customerId: customer,
+        title: 'مواد ملغاة',
+        date: '2026-12-12',
+        labor: 1,
+      );
+      final entry = await store.addMaterial(j1, (
+        name: 'سِلْك',
+        unit: 'متر',
+        quantityMilli: 1500,
+        unitPrice: 1,
+      ));
+      await store.addMaterial(j1, (
+        name: 'سلك',
+        unit: 'لفة',
+        quantityMilli: 1000,
+        unitPrice: 10,
+      ));
+      await store.addMaterial(j2, (
+        name: 'سلك',
+        unit: 'متر',
+        quantityMilli: 5000,
+        unitPrice: 100,
+      ));
+      await store.setJobCancelled(j2, true);
+      final materials = MaterialsRepository(AppRepository(database));
+      expect((await materials.material(j1, entry)).cost, 2);
+      await screen('/jobs/$j1/materials', 'خامات العمل');
+      await screen('/jobs/$j1/materials/$entry/edit', 'تعديل الخامة');
+      await store.updateMaterial(entry, (
+        name: 'سِلْك',
+        unit: 'متر',
+        quantityMilli: 2500,
+        unitPrice: 1,
+      ));
+      final report = await materials.report(
+        start: '2026-12-12',
+        end: '2026-12-12',
+      );
+      expect(report.length, 2);
+      expect(report.singleWhere((r) => r.unit == 'متر').cost, 3);
+      expect(report.singleWhere((r) => r.unit == 'متر').quantityMilli, 2500);
+      await screen('/material-report', 'سِلْك (متر)');
+      await store.deleteMaterial(entry);
+      expect((await materials.report()).single.unit, 'لفة');
+      await store.deleteCustomer(customer);
       await screen('/', 'حساباتي للكهربائي');
     },
   );

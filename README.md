@@ -1,6 +1,6 @@
 # حساباتي للكهربائي
 
-أساس تطبيق أندرويد عربي يعمل بدون اتصال. هذه نسخة اختبار توافق وليست جاهزة للبيع أو لحفظ بيانات حقيقية. تتضمن إدارة العملاء والأعمال والمصنعية، ولا تشمل إدارة الخامات المستقلة أو التحصيلات أو النسخ الاحتياطي.
+أساس تطبيق أندرويد عربي يعمل بدون اتصال. هذه نسخة اختبار توافق وليست جاهزة للبيع أو لحفظ بيانات حقيقية. تتضمن إدارة العملاء والأعمال والمصنعية، ولا تشمل التحصيلات أو النسخ الاحتياطي.
 
 ## الاختبار
 
@@ -15,9 +15,9 @@ Flutter is pinned because the upstream engine raises its Android floor to API 24
 
 ## Data layer baseline
 
-Schema version 1 implements the six accounting/settings tables, SQLite foreign-key restrictions, integrity checks, report views, and transactional ledger operations. The current phase exposes customer and job screens only. The API 23 probe runs the same on-disk schema smoke test as the host. See [validation clarifications](docs/v2-2-clarifications.md) for approved interpretation notes. Backup/restore implementation, real fingerprint authentication, Android document picker round trips and PDF opening/sharing are still separate acceptance items.
+Schema version 1 implements the six accounting/settings tables, SQLite foreign-key restrictions, integrity checks, report views, and transactional ledger operations. The current phase exposes customer, job and materials screens. The API 23 probe runs the same on-disk schema smoke test as the host. See [validation clarifications](docs/v2-2-clarifications.md) for approved interpretation notes. Backup/restore implementation, real fingerprint authentication, Android document picker round trips and PDF opening/sharing are still separate acceptance items.
 
 
 ## Customers and jobs
 
-Customer management includes normalized name/phone search and confirmed transactional deletion. Jobs can be created fixed-price or detailed, edited, cancelled/reactivated, converted in either direction, and deleted with confirmation. Inline material entry is limited to detailed job creation and fixed-to-detailed conversion; this is not standalone materials management. Payments and the other modules are still not exposed in the app.
+Customer management includes normalized name/phone search and confirmed transactional deletion. Jobs can be created fixed-price or detailed, edited, cancelled/reactivated, converted in either direction, and deleted with confirmation. Inline material entry is limited to detailed job creation and fixed-to-detailed conversion; Standalone material editing and grouping are also available from the job and home screens. Payments and the other modules are still not exposed in the app.

@@ -8,3 +8,8 @@ Approved 2026-12-12:
 - §9.2: A customer with only cancelled jobs and no payments has no financial movements (لا توجد حركات مالية). A cancelled job can be shown as a reference without affecting the running balance.
 
 Schema v1 is the initial on-device migration. There is no earlier published Flutter schema to convert. Future schema versions must add explicit tested migration steps.
+
+Materials report display defaults, 2026-12-12:
+
+- §7.10 and §16.3: For a group sharing a normalized name and unit, show the original spelling of the lowest-ID material eligible for the selected period. Always show the unit.
+- §16.5: Start at all dates. Start and end are both optional and inclusive when present. Filter by the job's accounting date, and include active jobs only (§6.7 / §16.2).

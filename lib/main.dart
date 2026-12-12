@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'features/dashboard/home_shell.dart';
 import 'features/customers/customer_screens.dart';
 import 'features/jobs/job_screens.dart';
+import 'features/materials/material_screens.dart';
 
 const appName = 'حساباتي للكهربائي';
 
@@ -35,6 +36,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/material-report',
+        builder: (_, _) => const MaterialReportScreen(),
       ),
       GoRoute(
         path: '/jobs',
@@ -66,6 +71,26 @@ final routerProvider = Provider<GoRouter>((ref) {
                   id: int.parse(state.pathParameters['id']!),
                   convert: true,
                 ),
+              ),
+              GoRoute(
+                path: 'materials',
+                builder: (_, state) =>
+                    MaterialListScreen(int.parse(state.pathParameters['id']!)),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, state) => MaterialEditScreen(
+                      int.parse(state.pathParameters['id']!),
+                    ),
+                  ),
+                  GoRoute(
+                    path: ':material/edit',
+                    builder: (_, state) => MaterialEditScreen(
+                      int.parse(state.pathParameters['id']!),
+                      id: int.parse(state.pathParameters['material']!),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

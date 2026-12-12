@@ -34,6 +34,12 @@ class HomeShell extends StatelessWidget {
                   icon: const Icon(Icons.work_outline),
                   label: const Text('الأعمال'),
                 ),
+                OutlinedButton.icon(
+                  key: const Key('open-material-report'),
+                  onPressed: () => context.push('/material-report'),
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text('تقرير الخامات'),
+                ),
               ],
             ),
           ),

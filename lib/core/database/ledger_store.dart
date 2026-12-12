@@ -159,6 +159,15 @@ class LedgerStore {
   );
 
   Future<int> addMaterial(int jobId, MaterialDraft draft) => _atomic(() async {
+    final job = await db
+        .customSelect(
+          'SELECT calculation_type FROM jobs WHERE id=?',
+          variables: [Variable(jobId)],
+        )
+        .getSingle();
+    if (job.read<String>('calculation_type') == 'fixed') {
+      throw const FormatException('العمل بسعر ثابت لا يقبل الخامات');
+    }
     final cost = materialCost(draft.quantityMilli, draft.unitPrice);
     final before = await db.jobTotal(jobId);
     if (cost > maxAmount - before) throw jobLimit;

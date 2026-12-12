@@ -83,10 +83,22 @@ void main() {
       await tap(tester, find.text('تركيب'));
       expect(find.text('12.50 ج.م.'), findsWidgets);
       await tap(tester, find.text('إلغاء العمل'));
-      await tap(tester, find.text('إلغاء العمل').last);
+      await tap(tester, find.text('تأكيد إلغاء العمل'));
+      await tester.fling(
+        find.byType(ListView).last,
+        const Offset(0, 700),
+        1000,
+      );
+      await tester.pumpAndSettle();
       expect(find.textContaining('الحالة: ملغى'), findsOneWidget);
       await tap(tester, find.text('إعادة تفعيل العمل'));
       await tap(tester, find.text('إعادة التفعيل'));
+      await tester.fling(
+        find.byType(ListView).last,
+        const Offset(0, 700),
+        1000,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('الحالة: نشط'), findsOneWidget);
     },
   );

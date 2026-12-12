@@ -81,3 +81,18 @@ class ProblemNotice extends StatelessWidget {
     ),
   );
 }
+
+String quantityInput(int milli) {
+  final decimal = (milli % 1000)
+      .toString()
+      .padLeft(3, '0')
+      .replaceFirst(RegExp(r'0+$'), '');
+  return '${milli ~/ 1000}${decimal.isEmpty ? '' : '.$decimal'}';
+}
+
+String decimalDisplay(String value, NumberFormat? format) {
+  if (format != NumberFormat.arabic) return value;
+  return String.fromCharCodes(
+    value.codeUnits.map((c) => c >= 48 && c <= 57 ? c - 48 + 0x660 : c),
+  ).replaceAll('.', '٫');
+}
