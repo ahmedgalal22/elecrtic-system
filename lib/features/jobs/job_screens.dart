@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_repository.dart';
+import '../../core/database/collections_repository.dart';
 import '../../core/database/ledger_store.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
@@ -153,6 +154,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       }
       ref.invalidate(jobsProvider);
       ref.invalidate(materialReportProvider);
+      invalidateFinancialViews(ref);
       if (mounted && remove) {
         context.pop();
       } else if (mounted) {
@@ -462,6 +464,7 @@ class _JobFormState extends ConsumerState<JobForm> {
       }
       ref.invalidate(jobsProvider);
       ref.invalidate(materialReportProvider);
+      invalidateFinancialViews(ref);
       if (job != null) ref.invalidate(jobProvider(job.id));
       if (mounted) context.pop();
     } catch (e) {

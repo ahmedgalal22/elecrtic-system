@@ -10,6 +10,7 @@ import 'package:electrician/main.dart' as app;
 import 'package:electrician/core/database/app_database.dart';
 import 'package:electrician/core/database/app_repository.dart';
 import 'package:electrician/core/database/ledger_store.dart';
+import 'package:electrician/core/database/collections_repository.dart';
 import 'package:electrician/core/database/materials_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -350,6 +351,64 @@ Future<void> main() async {
       await screen('/material-report', 'سِلْك (متر)');
       await store.deleteMaterial(entry);
       expect((await materials.report()).single.unit, 'لفة');
+      await store.deleteCustomer(customer);
+      await screen('/', 'حساباتي للكهربائي');
+    },
+  );
+  await probe(
+    'payment editing and statement reconcile with actual API23 SQLite',
+    () async {
+      final repo = CollectionsRepository(AppRepository(database));
+      final store = repo.repo.ledger;
+      final customer = await store.createCustomer(
+        name: 'عميل المال التجريبي',
+        phone: '201111',
+      );
+      const day = '2026-12-12';
+      final j = await store.createJob(
+        customerId: customer,
+        title: 'عمل المال التجريبي',
+        date: day,
+        labor: 1000,
+        materials: [
+          (name: 'سلك', unit: 'متر', quantityMilli: 1500, unitPrice: 1),
+        ],
+      );
+      final p = await repo.create(
+        customer: customer,
+        amount: 100,
+        date: day,
+        method: PaymentMethod.cash,
+      );
+      await repo.create(
+        customer: customer,
+        amount: 200,
+        date: '2099-12-12',
+        method: PaymentMethod.wallet,
+      );
+      expect(await database.balances(), (receivables: 702, advances: 0));
+      await screen('/payments?customer=$customer', 'عميل المال التجريبي');
+      await screen('/payments/$p', 'تعديل التحصيل');
+      await screen('/customers/$customer/statement', 'كشف حساب العميل');
+      await store.setJobCancelled(j, true);
+      await repo.update(
+        p,
+        amount: 110,
+        date: day,
+        method: PaymentMethod.bankTransfer,
+      );
+      final value = await repo.statements.statementFor(
+        customer,
+        start: day,
+        end: '2099-12-12',
+      );
+      expect(value.lines.first.cancelled, true);
+      expect(value.closingBalance, -310);
+      expect((await repo.statements.balanceFor(customer)).balance, -310);
+      expect(await database.balances(), (receivables: 0, advances: 310));
+      await repo.delete(p);
+      expect((await repo.statements.balanceFor(customer)).balance, -200);
+      expect(await database.vaultBalance(), 0);
       await store.deleteCustomer(customer);
       await screen('/', 'حساباتي للكهربائي');
     },

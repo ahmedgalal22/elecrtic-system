@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../statements/statement_screens.dart';
+
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
@@ -21,6 +23,8 @@ class HomeShell extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text('نسخة اختبارية', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 16),
+                const BalanceSummaryCard(),
                 const SizedBox(height: 28),
                 FilledButton.icon(
                   key: const Key('open-customers'),
@@ -39,6 +43,12 @@ class HomeShell extends StatelessWidget {
                   onPressed: () => context.push('/material-report'),
                   icon: const Icon(Icons.receipt_long),
                   label: const Text('تقرير الخامات'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('open-payments'),
+                  onPressed: () => context.push('/payments'),
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('التحصيلات'),
                 ),
               ],
             ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_repository.dart';
+import '../../core/database/collections_repository.dart';
 import '../../core/database/materials_repository.dart';
 import '../../core/utils/money.dart';
 import '../../shared/form_helpers.dart';
@@ -31,6 +32,7 @@ void _refresh(WidgetRef ref, int job) {
   ref.invalidate(jobProvider(job));
   ref.invalidate(jobsProvider);
   ref.invalidate(materialReportProvider);
+  invalidateFinancialViews(ref);
 }
 
 class MaterialListScreen extends ConsumerStatefulWidget {

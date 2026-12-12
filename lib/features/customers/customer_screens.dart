@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_repository.dart';
 import '../../core/utils/money.dart';
+import '../../core/database/collections_repository.dart';
+import '../payments/payment_screens.dart' show paymentListProvider;
+import '../statements/statement_screens.dart' show CustomerBalanceNotice;
 import '../../shared/form_helpers.dart';
 import '../materials/material_screens.dart' show materialReportProvider;
 
@@ -121,6 +124,8 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
       )).ledger.deleteCustomer(widget.id);
       ref.invalidate(customersProvider);
       ref.invalidate(materialReportProvider);
+      ref.invalidate(paymentListProvider);
+      invalidateFinancialViews(ref);
       if (mounted) context.go('/customers');
     } catch (e) {
       if (mounted) setState(() => problem = errorMessage(e));
@@ -147,6 +152,7 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                 customer.name,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
+              CustomerBalanceNotice(customer.id),
               if (customer.phone case final phone?)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -182,6 +188,18 @@ class _CustomerDetailScreenState extends ConsumerState<CustomerDetailScreen> {
                     ? null
                     : () => context.push('/customers/${customer.id}/edit'),
                 child: const Text('تعديل العميل'),
+              ),
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () => context.push('/payments?customer=${customer.id}'),
+                child: const Text('تحصيلات العميل'),
+              ),
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () => context.push('/customers/${customer.id}/statement'),
+                child: const Text('كشف حساب العميل'),
               ),
               TextButton(
                 onPressed: busy ? null : _delete,
@@ -266,6 +284,7 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
           notes: optionalText(notes.text),
         );
         ref.invalidate(customerProvider(existing.id));
+        ref.invalidate(paymentListProvider);
       }
       ref.invalidate(customersProvider);
       if (mounted) context.pop();

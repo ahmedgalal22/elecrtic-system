@@ -13,6 +13,7 @@ typedef StatementLine = ({
   MovementKind kind,
   String date,
   int createdAt,
+  String label,
   bool cancelled,
   int amount,
   int runningBalance,
@@ -80,10 +81,10 @@ class StatementQueries {
       );
       final movements = await db
           .customSelect(
-            '''SELECT id,0 kind,job_date account_date,created_at,status='cancelled' cancelled,total amount
-      FROM job_totals WHERE customer_id=?1 AND job_date BETWEEN ?2 AND ?3 AND (?4=1 OR status='active')
+            '''SELECT t.id,0 kind,t.job_date account_date,t.created_at,t.status='cancelled' cancelled,t.total amount,j.title label
+      FROM job_totals t JOIN jobs j ON j.id=t.id WHERE t.customer_id=?1 AND t.job_date BETWEEN ?2 AND ?3 AND (?4=1 OR t.status='active')
       UNION ALL
-      SELECT id,1 kind,payment_date account_date,created_at,0 cancelled,amount
+      SELECT id,1 kind,payment_date account_date,created_at,0 cancelled,amount,payment_method label
       FROM payments WHERE customer_id=?1 AND payment_date BETWEEN ?2 AND ?3
       ORDER BY account_date,created_at,id,kind''',
             variables: [
@@ -115,6 +116,7 @@ class StatementQueries {
           kind: kind,
           date: row.read<String>('account_date'),
           createdAt: row.read<int>('created_at'),
+          label: row.read<String>('label'),
           cancelled: cancelled,
           amount: amount,
           runningBalance: running,

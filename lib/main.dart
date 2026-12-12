@@ -8,6 +8,8 @@ import 'features/dashboard/home_shell.dart';
 import 'features/customers/customer_screens.dart';
 import 'features/jobs/job_screens.dart';
 import 'features/materials/material_screens.dart';
+import 'features/payments/payment_screens.dart';
+import 'features/statements/statement_screens.dart';
 
 const appName = 'حساباتي للكهربائي';
 
@@ -33,6 +35,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   id: int.parse(state.pathParameters['id']!),
                 ),
               ),
+              GoRoute(
+                path: 'statement',
+                builder: (_, state) =>
+                    StatementScreen(int.parse(state.pathParameters['id']!)),
+              ),
             ],
           ),
         ],
@@ -40,6 +47,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/material-report',
         builder: (_, _) => const MaterialReportScreen(),
+      ),
+      GoRoute(
+        path: '/payments',
+        builder: (_, state) => PaymentListScreen(
+          customer: int.tryParse(state.uri.queryParameters['customer'] ?? ''),
+        ),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (_, state) => PaymentEditScreen(
+              customer: int.tryParse(
+                state.uri.queryParameters['customer'] ?? '',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) =>
+                PaymentEditScreen(id: int.parse(state.pathParameters['id']!)),
+          ),
+        ],
       ),
       GoRoute(
         path: '/jobs',
