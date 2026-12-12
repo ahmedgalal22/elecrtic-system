@@ -51,6 +51,14 @@ jobs:
           profile: Nexus 6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tool/test_api23.sh
+      - name: Upload Android instrumentation results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: api23-instrumentation-results
+          path: build/app/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload emulator evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
