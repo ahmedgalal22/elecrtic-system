@@ -71,9 +71,13 @@ void expect(Object? actual, Object? expected) {
   check(actual == expected, 'Expected $expected, got $actual');
 }
 
-Future<void> probe(String name, Future<void> Function() body) async {
+Future<void> probe(
+  String name,
+  Future<void> Function() body, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   try {
-    await body().timeout(const Duration(seconds: 30));
+    await body().timeout(timeout);
     _passes++;
     debugPrint('API23_PROBE PASS $name');
   } catch (error, stack) {
