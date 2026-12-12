@@ -59,7 +59,34 @@ jobs:
           path: build/api23-evidence/
           if-no-files-found: ignore
           retention-days: 14
-      - name: Build test-signed release APK
+      - name: Prepare the release keystore when the signing secrets are present
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "RELEASE_APK_SIGNED=false" >> "$GITHUB_ENV"
+            echo "Signing secrets KEYSTORE_BASE64 and KEY_PASSWORD are absent."
+            echo "The release APK will be debug-signed and is for compatibility testing only."
+            exit 0
+          fi
+          umask 077
+          store="$RUNNER_TEMP/electrician-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$store"
+          if ! keytool -list -keystore "$store" -storepass "$KEY_PASSWORD" -alias electrician > /dev/null 2>&1; then
+            echo "KEYSTORE_BASE64 does not decode to a keystore whose alias electrician opens with KEY_PASSWORD."
+            exit 1
+          fi
+          cat > android/key.properties <<PROPERTIES
+          storeFile=$store
+          storePassword=$KEY_PASSWORD
+          keyAlias=electrician
+          keyPassword=$KEY_PASSWORD
+          PROPERTIES
+          echo "RELEASE_APK_SIGNED=true" >> "$GITHUB_ENV"
+          echo "Release keystore ready; the release APK will be signed with the release key."
+
+      - name: Build release APK (release-signed when the keystore secret is present)
         run: |
           for attempt in 1 2 3; do
             if flutter build apk --release --no-pub; then break; fi
@@ -68,10 +95,24 @@ jobs:
             if [ "$attempt" = 3 ]; then exit 1; fi
           done
           bash tool/check_apk_sdk.sh build/app/outputs/flutter-apk/app-release.apk
-      - name: Upload test APK
+      - name: Verify the release APK signature
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          printf 'apksigner: %s\n' "$apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          if [ "$RELEASE_APK_SIGNED" = "true" ]; then
+            expected=e8888b0c95c26d32c802e89f7dd2a8ac817240a638eb3e8b56347ad2028811af
+            if ! "$apksigner" verify --print-certs "$apk" | grep -qi "$expected"; then
+              echo "The APK is not signed with the documented release certificate $expected."
+              exit 1
+            fi
+            echo "Signed with the documented release certificate."
+          fi
+      - name: Upload release APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: electrician-compatibility-test-apk
+          name: ${{ env.RELEASE_APK_SIGNED == 'true' && 'electrician-release-signed-apk' || 'electrician-compatibility-test-apk' }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
@@ -88,3 +129,12 @@ jobs:
           merged=$(find android/app/build/intermediates -name AndroidManifest.xml 2>/dev/null | grep -i merged | head -1 || true)
           printf 'merged manifest: %s\n' "${merged:-not kept by this AGP version}"
           if [ -n "$merged" ]; then cat "$merged"; fi
+      - name: Remove the release keystore and signing properties
+        if: ${{ always() }}
+        run: |
+          rm -f android/key.properties "$RUNNER_TEMP/electrician-release.jks"
+          if [ -e android/key.properties ] || [ -e "$RUNNER_TEMP/electrician-release.jks" ]; then
+            echo "Signing material is still on disk after cleanup."
+            exit 1
+          fi
+          git status --short

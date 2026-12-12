@@ -45,9 +45,45 @@ means every installed copy has to be uninstalled first, taking its data with it.
    The printed `SHA-256 digest` must equal the fingerprint listed here. If it
    does not, the build is signed with the wrong key and must not be shipped.
 
+## Signing from GitHub Actions
+
+`.github/workflows/build-apk.yml` signs the release APK on CI when two
+repository secrets exist. Add them under Settings -> Secrets and variables ->
+Actions -> New repository secret:
+
+- `KEYSTORE_BASE64`: the keystore file itself, base64-encoded on one line:
+  `base64 -w0 electrician-release.jks` (macOS:
+  `base64 -i electrician-release.jks | tr -d '\n'`).
+- `KEY_PASSWORD`: the keystore password. It is also the key password, because
+  the PKCS12 keystore uses one password for both.
+
+How the workflow uses them:
+
+1. It decodes the keystore to `$RUNNER_TEMP/electrician-release.jks`, outside
+   the checkout, and checks that alias `electrician` opens with `KEY_PASSWORD`.
+   A secret that does not decode to a usable keystore fails the run with that
+   message.
+2. It writes `android/key.properties` for that one run, so Gradle signs with the
+   release key.
+3. It verifies the built APK with `apksigner` and fails the run unless the
+   certificate SHA-256 matches the fingerprint above.
+4. It uploads the APK as the artifact `electrician-release-signed-apk`.
+5. It deletes `android/key.properties` and the decoded keystore in a final step
+   that runs even after a failure.
+
+If `KEYSTORE_BASE64` or `KEY_PASSWORD` is absent, the workflow skips the
+keystore step, prints that it is doing so, builds a debug-signed APK for the
+compatibility tests, and uploads it under the old artifact name
+`electrician-compatibility-test-apk`. A missing secret never turns the run red.
+A wrong password or a bad keystore does, because that build could not ship.
+
+The keystore and the password never enter the repository and are never written
+to the workflow log; GitHub also masks secret values in logs.
+
 ## Rules
 
 - Never commit the keystore, `key.properties`, or the password.
 - Keep at least two offline copies of the keystore and the password.
-- `flutter build apk --debug`, and any CI build without `key.properties`, is
+- `flutter build apk --debug`, and any CI build without the signing secrets, is
   test-signed and cannot update a release install.
+- Do not print, echo, or `set -x` around the signing step on CI.
