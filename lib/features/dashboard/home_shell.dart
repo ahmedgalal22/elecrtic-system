@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
@@ -21,11 +22,17 @@ class HomeShell extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('نسخة اختبارية', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 28),
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Text('هذه النسخة لا تسجّل العملاء أو الحسابات بعد.'),
-                  ),
+                FilledButton.icon(
+                  key: const Key('open-customers'),
+                  onPressed: () => context.push('/customers'),
+                  icon: const Icon(Icons.people_outline),
+                  label: const Text('العملاء'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('open-jobs'),
+                  onPressed: () => context.push('/jobs'),
+                  icon: const Icon(Icons.work_outline),
+                  label: const Text('الأعمال'),
                 ),
               ],
             ),

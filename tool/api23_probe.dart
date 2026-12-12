@@ -7,6 +7,10 @@ import 'package:drift/drift.dart'
     show GeneratedDatabase, MigrationStrategy, TableInfo;
 import 'package:drift/native.dart';
 import 'package:electrician/main.dart' as app;
+import 'package:electrician/core/database/app_database.dart';
+import 'package:electrician/core/database/app_repository.dart';
+import 'package:electrician/core/database/ledger_store.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -61,7 +65,21 @@ Future<void> probe(String name, Future<void> Function() body) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   check(Platform.isAndroid, 'Run on Android');
-  app.main();
+  final directory = await (await getApplicationSupportDirectory()).createTemp(
+    'ui_probe',
+  );
+  final database = AppDatabase.file(
+    File('${directory.path}/customer_jobs.sqlite'),
+  );
+  final container = ProviderContainer(
+    overrides: [databaseProvider.overrideWith((_) async => database)],
+  );
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const app.ElectricianApp(),
+    ),
+  );
 
   await probe(
     'private Android directory and Keystore read/write/delete',
@@ -218,6 +236,63 @@ Future<void> main() async {
       } finally {
         await directory.delete(recursive: true);
       }
+    },
+  );
+  await probe(
+    'customer and job routes load real SQLite data on device',
+    () async {
+      final store = LedgerStore(database);
+      final id = await store.createCustomer(
+        name: 'عميل التوافق',
+        phone: '+٢٠١-٢٣٤',
+      );
+      final jobId = await store.createJob(
+        customerId: id,
+        title: 'تركيب تجريبي',
+        date: '2026-12-12',
+        fixed: 2000,
+      );
+      final router = container.read(app.routerProvider);
+      Future<void> screen(String route, String label) async {
+        router.go(route);
+        for (var i = 0; i < 45; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          var found = false;
+          void walk(Element element) {
+            final widget = element.widget;
+            if (widget is Text && widget.data == label) found = true;
+            element.visitChildren(walk);
+          }
+
+          final root = WidgetsBinding.instance.rootElement;
+          if (root != null) {
+            walk(root);
+          }
+          if (found) return;
+        }
+        throw StateError(
+          'Could not see expected screen label after route $route',
+        );
+      }
+
+      await screen('/customers/$id', 'عميل التوافق');
+      await screen('/customers/$id/edit', 'تعديل العميل');
+      await screen('/jobs?customer=$id', 'تركيب تجريبي');
+      await screen('/jobs/$jobId', 'الحالة: نشط');
+      await screen('/jobs/$jobId/convert', 'تغيير نوع العمل');
+      await store.convertJob(
+        jobId,
+        labor: 0,
+        materials: [
+          (name: 'سلك', unit: 'متر', quantityMilli: 1000, unitPrice: 500),
+        ],
+      );
+      await store.setJobCancelled(jobId, true);
+      expect(await database.balances(), (receivables: 0, advances: 0));
+      await store.deleteCustomer(id);
+      expect((await AppRepository(database).customers('')).isEmpty, true);
+      expect((await AppRepository(database).jobs()).isEmpty, true);
+      await screen('/', 'حساباتي للكهربائي');
     },
   );
   debugPrint('API23_PROBE DONE pass=$_passes fail=$_failures');

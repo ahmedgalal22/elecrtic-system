@@ -274,6 +274,42 @@ class LedgerStore {
     await db.balances();
   });
 
+  Future<void> updateJob(
+    int id, {
+    required String title,
+    required String date,
+    required int amount,
+    String? description,
+    String? notes,
+  }) => _atomic(() async {
+    _requiredText(title, 'title');
+    validateAccountingDate(date);
+    final job = await db
+        .customSelect(
+          'SELECT calculation_type FROM jobs WHERE id=?',
+          variables: [Variable(id)],
+        )
+        .getSingle();
+    final fixed = job.read<String>('calculation_type') == 'fixed';
+    validateAmount(amount, allowZero: !fixed);
+    await _update(
+      'UPDATE jobs SET title=?,title_normalized=?,job_date=?,description=?,notes=?,labor_amount=?,fixed_amount=?,updated_at=? WHERE id=?',
+      [
+        title,
+        normalizeArabic(title),
+        date,
+        description,
+        notes,
+        fixed ? null : amount,
+        fixed ? amount : null,
+        _now,
+        id,
+      ],
+    );
+    await db.jobTotal(id);
+    await db.balances();
+  });
+
   Future<void> changeFixedAmount(int id, int amount) => _atomic(() async {
     validateAmount(amount);
     if (await _update(
