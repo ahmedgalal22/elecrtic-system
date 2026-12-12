@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -52,12 +53,56 @@ String arabicDate(DateTime value) {
       '${local.minute.toString().padLeft(2, '0')}';
 }
 
-class BackupReminderBanner extends ConsumerWidget {
+/// Posts the reminder notification when the user already allowed notifications.
+/// It never asks here; the permission is requested only when the reminder is
+/// switched on, as §21 requires.
+Future<void> postBackupReminderNotification() async {
+  if (!Platform.isAndroid) return;
+  try {
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+    );
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (await android?.areNotificationsEnabled() != true) return;
+    await plugin.show(
+      id: 7,
+      title: 'نسخة احتياطية',
+      body: 'مر أكثر من 7 أيام دون نسخة احتياطية.',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'backup-reminder',
+          'تذكير النسخ الاحتياطي',
+        ),
+      ),
+    );
+  } on Object {
+    // The in-app reminder is enough when notifications are unavailable.
+  }
+}
+
+class BackupReminderBanner extends ConsumerStatefulWidget {
   const BackupReminderBanner({super.key});
+  @override
+  ConsumerState<BackupReminderBanner> createState() =>
+      _BackupReminderBannerState();
+}
+
+class _BackupReminderBannerState extends ConsumerState<BackupReminderBanner> {
+  bool notified = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final due = ref.watch(reminderDueProvider).value ?? false;
+    if (due && !notified) {
+      notified = true;
+      unawaited(postBackupReminderNotification());
+    }
     if (!due) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return Card(
