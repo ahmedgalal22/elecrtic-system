@@ -14,6 +14,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../test/support/pdf_probe.dart';
+import '../test/support/schema_probe.dart';
 
 class _ProbeDb extends GeneratedDatabase {
   _ProbeDb(File file) : super(NativeDatabase.createInBackground(file));
@@ -204,6 +205,18 @@ Future<void> main() async {
       } finally {
         await database.close();
         await dir.delete(recursive: true);
+      }
+    },
+  );
+  await probe(
+    'production schema v1 uses Drift and matches accounting invariants',
+    () async {
+      final directory = await (await getApplicationSupportDirectory())
+          .createTemp('schema_v1');
+      try {
+        await exerciseSchema(File('${directory.path}/production.sqlite'));
+      } finally {
+        await directory.delete(recursive: true);
       }
     },
   );
