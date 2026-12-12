@@ -5,6 +5,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The engine version is pinned and API 23 is an explicit compatibility target.
+val minimumSupportedAndroidApi = 23
+
 android {
     namespace = "com.ahmedgalal.electrician"
     compileSdk = 37
@@ -26,7 +29,7 @@ android {
         applicationId = "com.ahmedgalal.electrician"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = 23
+        minSdk = minimumSupportedAndroidApi
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName

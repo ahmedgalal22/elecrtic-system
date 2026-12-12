@@ -5,7 +5,11 @@ printf 'Actual emulator API: %s\n' "$api"
 test "$api" = 23
 mkdir -p build/api23-evidence
 flutter build apk --debug --no-pub --target-platform android-x64 --target tool/api23_probe.dart
-adb install -r build/app/outputs/flutter-apk/app-debug.apk
+apk=build/app/outputs/flutter-apk/app-debug.apk
+bash tool/check_apk_sdk.sh "$apk"
+install_result="$(adb install -r "$apk")"
+printf '%s\n' "$install_result"
+grep -Fx 'Success' <<< "$install_result"
 adb logcat -c
 adb shell am start -W -n com.ahmedgalal.electrician/.MainActivity
 for ((i=0; i<110; i++)); do
