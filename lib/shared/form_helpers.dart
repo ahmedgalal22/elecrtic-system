@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/utils/money.dart';
 import '../core/database/settings_store.dart';
+import '../core/database/ledger_store.dart' show VaultCategoryMismatch;
 
 String? optionalText(String value) =>
     value.trim().isEmpty ? null : value.trim();
@@ -10,6 +11,7 @@ String? requiredText(String? value) =>
 String errorMessage(Object error) {
   if (error is MoneyException) return error.message;
   if (error is FormatException) return error.message;
+  if (error is VaultCategoryMismatch) return 'التصنيف لا يناسب نوع الحركة';
   if (error is ArgumentError) return 'راجع الحقول والقيم المدخلة.';
   return 'تعذّر إتمام العملية. لم تُحفظ تغييرات غير مكتملة.';
 }

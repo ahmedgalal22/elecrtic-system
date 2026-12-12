@@ -10,6 +10,7 @@ import 'features/jobs/job_screens.dart';
 import 'features/materials/material_screens.dart';
 import 'features/payments/payment_screens.dart';
 import 'features/statements/statement_screens.dart';
+import 'features/vault/vault_screens.dart';
 
 const appName = 'حساباتي للكهربائي';
 
@@ -47,6 +48,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/material-report',
         builder: (_, _) => const MaterialReportScreen(),
+      ),
+      GoRoute(
+        path: '/vault',
+        builder: (_, _) => const VaultScreen(),
+        routes: [
+          GoRoute(path: 'new', builder: (_, _) => const VaultMovementScreen()),
+          GoRoute(path: 'report', builder: (_, _) => const VaultReportScreen()),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) =>
+                VaultMovementScreen(id: int.parse(state.pathParameters['id']!)),
+          ),
+        ],
       ),
       GoRoute(
         path: '/payments',

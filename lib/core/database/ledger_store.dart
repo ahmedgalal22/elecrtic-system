@@ -3,6 +3,31 @@ import 'package:drift/drift.dart';
 import '../utils/money.dart';
 import 'app_database.dart';
 
+const vaultDepositCategories = [
+  'دخل العمل',
+  'دخل إضافي',
+  'استرداد مبلغ',
+  'هدايا',
+  'أخرى',
+];
+const vaultWithdrawalCategories = [
+  'المعيشة',
+  'الطعام والشراب',
+  'المواصلات',
+  'فواتير والتزامات',
+  'مساعدات وطلبات',
+  'الصحة',
+  'مشتريات شخصية',
+  'ادخار أو استثمار',
+  'تطوير الدخل',
+  'طوارئ',
+  'أخرى',
+];
+
+class VaultCategoryMismatch extends ArgumentError {
+  VaultCategoryMismatch() : super('التصنيف لا يناسب نوع الحركة');
+}
+
 typedef MaterialDraft = ({
   String name,
   String unit,
@@ -401,27 +426,6 @@ class LedgerStore {
     await db.balances();
   });
 
-  static const _depositCategories = [
-    'دخل العمل',
-    'دخل إضافي',
-    'استرداد مبلغ',
-    'هدايا',
-    'أخرى',
-  ];
-  static const _withdrawalCategories = [
-    'المعيشة',
-    'الطعام والشراب',
-    'المواصلات',
-    'فواتير والتزامات',
-    'مساعدات وطلبات',
-    'الصحة',
-    'مشتريات شخصية',
-    'ادخار أو استثمار',
-    'تطوير الدخل',
-    'طوارئ',
-    'أخرى',
-  ];
-
   String? _normalizedVaultCategory(String type, String? category) {
     if (type != 'deposit' && type != 'withdrawal') {
       throw ArgumentError.value(type, 'type');
@@ -429,17 +433,15 @@ class LedgerStore {
     if (category == null) return null;
     final normalized = normalizeArabic(category);
     if (normalized.isEmpty) throw ArgumentError.value(category, 'category');
-    final own = type == 'deposit' ? _depositCategories : _withdrawalCategories;
+    final own = type == 'deposit'
+        ? vaultDepositCategories
+        : vaultWithdrawalCategories;
     final other = type == 'deposit'
-        ? _withdrawalCategories
-        : _depositCategories;
+        ? vaultWithdrawalCategories
+        : vaultDepositCategories;
     if (other.map(normalizeArabic).contains(normalized) &&
         !own.map(normalizeArabic).contains(normalized)) {
-      throw ArgumentError.value(
-        category,
-        'category',
-        'الفئة لا تناسب نوع الحركة',
-      );
+      throw VaultCategoryMismatch();
     }
     return normalized;
   }

@@ -1,6 +1,6 @@
 # حساباتي للكهربائي
 
-أساس تطبيق أندرويد عربي يعمل بدون اتصال. هذه نسخة اختبار توافق وليست جاهزة للبيع أو لحفظ بيانات حقيقية. تتضمن إدارة العملاء والأعمال والمصنعية، ولا تشمل الخزنة أو النسخ الاحتياطي.
+أساس تطبيق أندرويد عربي يعمل بدون اتصال. هذه نسخة اختبار توافق وليست جاهزة للبيع أو لحفظ بيانات حقيقية. تتضمن إدارة العملاء والأعمال والمصنعية، ولا تشمل النسخ الاحتياطي أو الحماية.
 
 ## الاختبار
 
@@ -20,9 +20,14 @@ Schema version 1 implements the six accounting/settings tables, SQLite foreign-k
 
 ## Customers and jobs
 
-Customer management includes normalized name/phone search and confirmed transactional deletion. Jobs can be created fixed-price or detailed, edited, cancelled/reactivated, converted in either direction, and deleted with confirmation. Inline material entry is limited to detailed job creation and fixed-to-detailed conversion; Standalone material editing and grouping are also available from the job and home screens. Customer payments, balances and statements are now exposed. Vault and other later modules are not exposed.
+Customer management includes normalized name/phone search and confirmed transactional deletion. Jobs can be created fixed-price or detailed, edited, cancelled/reactivated, converted in either direction, and deleted with confirmation. Inline material entry is limited to detailed job creation and fixed-to-detailed conversion; Standalone material editing and grouping are also available from the job and home screens. Customer payments, balances and statements are now exposed. The personal vault is now exposed separately.
 
 
 ## Collections and customer statements
 
 Collections belong to customers rather than jobs, including future accounting dates. Removing or changing a collection recomputes the customer balance but does not affect the personal vault. Home shows total dues and advances separately. Statements default to the current month through today; the inclusive dates are editable, and cancelled jobs are optional references with no financial effect. Statements show current records rather than a historical snapshot.
+
+
+## Personal vault
+
+The personal vault is separate from customer collections and job accounts. It has no opening balance. Its reports open at all dates and show the net of the selected movements, not an opening or carry-forward balance. PDF export and backup/restore are separate planned phases.

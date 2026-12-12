@@ -11,6 +11,7 @@ import 'package:electrician/core/database/app_database.dart';
 import 'package:electrician/core/database/app_repository.dart';
 import 'package:electrician/core/database/ledger_store.dart';
 import 'package:electrician/core/database/collections_repository.dart';
+import 'package:electrician/core/database/vault_repository.dart';
 import 'package:electrician/core/database/materials_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -410,6 +411,60 @@ Future<void> main() async {
       expect((await repo.statements.balanceFor(customer)).balance, -200);
       expect(await database.vaultBalance(), 0);
       await store.deleteCustomer(customer);
+      await screen('/', 'حساباتي للكهربائي');
+    },
+  );
+  await probe(
+    'vault CRUD and independent grouped reporting on API23 SQLite',
+    () async {
+      final appRepo = AppRepository(database);
+      final vault = VaultRepository(appRepo);
+      final collections = CollectionsRepository(appRepo);
+      final customer = await appRepo.ledger.createCustomer(
+        name: 'عميل استقلال الخزنة',
+      );
+      const day = '2026-12-12';
+      await collections.create(
+        customer: customer,
+        amount: 123,
+        date: day,
+        method: PaymentMethod.cash,
+      );
+      expect(await vault.balance(), 0);
+      final withdraw = await vault.create(
+        kind: VaultKind.withdrawal,
+        amount: 1000,
+        date: day,
+        category: 'المعيشة',
+      );
+      final deposit = await vault.create(
+        kind: VaultKind.deposit,
+        amount: 200,
+        date: day,
+        category: 'أخرى',
+      );
+      expect(await vault.balance(), -800);
+      expect((await collections.statements.balanceFor(customer)).balance, -123);
+      await screen('/vault', 'الخزنة الشخصية');
+      await screen('/vault/$withdraw', 'تعديل حركة الخزنة');
+      await screen('/vault/report', 'تقرير الخزنة');
+      await vault.update(deposit, amount: 250, date: day, category: 'اخري');
+      final report = await vault.report((
+        start: day,
+        end: day,
+        categoryKey: null,
+        kind: null,
+        uncategorized: false,
+      ));
+      expect(report.balance, -750);
+      expect(report.groups.length, 2);
+      expect(report.groups.first.amount, 250);
+      await vault.delete(deposit);
+      expect(await vault.balance(), -1000);
+      await vault.delete(withdraw);
+      expect(await vault.balance(), 0);
+      expect((await collections.statements.balanceFor(customer)).balance, -123);
+      await appRepo.ledger.deleteCustomer(customer);
       await screen('/', 'حساباتي للكهربائي');
     },
   );

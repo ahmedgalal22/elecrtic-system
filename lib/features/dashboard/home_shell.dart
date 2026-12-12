@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../statements/statement_screens.dart';
+import '../vault/vault_screens.dart';
 
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
@@ -49,6 +50,14 @@ class HomeShell extends StatelessWidget {
                   onPressed: () => context.push('/payments'),
                   icon: const Icon(Icons.payments_outlined),
                   label: const Text('التحصيلات'),
+                ),
+                const SizedBox(height: 16),
+                const VaultBalanceCard(),
+                OutlinedButton.icon(
+                  key: const Key('open-vault'),
+                  onPressed: () => context.push('/vault'),
+                  icon: const Icon(Icons.savings_outlined),
+                  label: const Text('الخزنة الشخصية'),
                 ),
               ],
             ),

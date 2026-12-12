@@ -13,3 +13,10 @@ Materials report display defaults, 2026-12-12:
 
 - §7.10 and §16.3: For a group sharing a normalized name and unit, show the original spelling of the lowest-ID material eligible for the selected period. Always show the unit.
 - §16.5: Start at all dates. Start and end are both optional and inclusive when present. Filter by the job's accounting date, and include active jobs only (§6.7 / §16.2).
+
+
+Vault report display defaults, 2026-12-12:
+
+- §16.4–16.5: Start at all dates, all types and all categories; filters are optional and inclusive. Label the reported difference as the net of matching movements, separate from the all-time vault balance. No opening or carry-forward amount is invented.
+- Normalized category groups display the original of the lowest eligible ID. `NULL` is displayed as «بدون تصنيف».
+- §17 PDF export/open/share remains a separate phase. The vault phase makes no backup/restore claim.
