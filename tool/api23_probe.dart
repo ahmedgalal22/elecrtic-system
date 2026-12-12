@@ -887,11 +887,14 @@ Future<void> main() async {
           advances -= balance;
         }
       }
-      expect(await db.balances(), (
+      // The restore reopened the database, so these checks read the current
+      // connection rather than the one captured before it.
+      final reopened = handle.current;
+      expect(await reopened.balances(), (
         receivables: receivables,
         advances: advances,
       ));
-      expect(await db.vaultBalance(), vaultNet);
+      expect(await reopened.vaultBalance(), vaultNet);
       debugPrint(
         'API23_PERF balances_ok receivables=$receivables advances=$advances vault=$vaultNet',
       );
