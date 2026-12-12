@@ -130,6 +130,35 @@ void main() {
     }
   });
 
+  test('a restore replaces a database that still has WAL sidecars', () async {
+    final harness = await newHarness();
+    try {
+      await seed(harness);
+      final bytes = await harness.service.build();
+      await harness.store.createCustomer(name: 'عميل لاحق');
+      expect(await File('${harness.live.path}-wal').exists(), true);
+      await harness.service.restore(bytes);
+      expect(
+        (await harness.handle.current
+                .customSelect('PRAGMA integrity_check')
+                .getSingle())
+            .read<String>('integrity_check'),
+        'ok',
+      );
+      expect(
+        (await AppRepository(harness.handle.current).customers('')).single.name,
+        'أحمد',
+      );
+      expect(await File('${harness.live.path}$oldSuffix').exists(), false);
+      expect(
+        await File('${harness.live.path}$stagingSuffix-wal').exists(),
+        false,
+      );
+    } finally {
+      await harness.dispose();
+    }
+  });
+
   test('an invalid backup is refused and the live data stays usable', () async {
     final harness = await newHarness();
     try {

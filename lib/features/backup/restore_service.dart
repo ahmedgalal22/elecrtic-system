@@ -69,6 +69,10 @@ class RestoreEngine {
     // Steps 1-8: every read and write is stopped and every connection closed by
     // the caller's closeDatabase, which checkpoints the WAL first.
     await closeDatabase();
+    // Step 10: the checkpoint left nothing to replay, so the sidecars of the
+    // file that is about to be replaced are removed before any rename. Leaving
+    // them would attach the old WAL to the restored database.
+    await _deleteSidecars(target);
     await _writeJournal('start');
     try {
       if (await target.exists()) {
@@ -86,6 +90,7 @@ class RestoreEngine {
         await reopened.close();
       }
       await _deleteWithSidecars(_old);
+      await _deleteSidecars(_staging);
       if (await _journal.exists()) await _journal.delete();
     } catch (_) {
       await _rollback();
@@ -135,9 +140,8 @@ class RestoreEngine {
 
 Future<void> deleteWithSidecars(File file) => _deleteWithSidecars(file);
 
-Future<void> _deleteWithSidecars(File file) async {
+Future<void> _deleteSidecars(File file) async {
   for (final candidate in [
-    file,
     File('${file.path}-wal'),
     File('${file.path}-shm'),
   ]) {
@@ -145,8 +149,19 @@ Future<void> _deleteWithSidecars(File file) async {
       try {
         await candidate.delete();
       } on FileSystemException {
-        // Nothing else to do; the next restore attempt retries.
+        // Retried by the next restore.
       }
+    }
+  }
+}
+
+Future<void> _deleteWithSidecars(File file) async {
+  await _deleteSidecars(file);
+  if (await file.exists()) {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Nothing else to do; the next restore attempt retries.
     }
   }
 }
