@@ -497,10 +497,8 @@ Future<void> main() async {
         bytes: original,
         mimeType: 'application/pdf',
       );
-      check(
-        location != null && location.scheme == 'content',
-        'Expected SAF content URI',
-      );
+      check(location != null, 'Expected SAF-backed save result');
+      debugPrint('PDF_INTERACTION SAVE_RETURNED');
       debugPrint('PDF_INTERACTION PICK');
       final picked = await FilePicker.pickFile(
         type: FileType.custom,

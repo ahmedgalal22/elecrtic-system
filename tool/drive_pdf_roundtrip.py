@@ -20,21 +20,33 @@ def until(text, seconds=60):
             print(text, flush=True)
             return
         time.sleep(1)
+    snapshot('pdf-interaction-failure.png')
+    print(adb('shell','dumpsys','activity','activities').decode(errors='replace')[-7000:])
     raise RuntimeError(f'Expected Android evidence not seen: {text}')
 
 def snapshot(name):
     (out / name).write_bytes(adb('exec-out','screencap','-p'))
 
-def click(*names):
+def ui():
+    adb('shell','uiautomator','dump','/sdcard/electrician-window.xml')
+    data = adb('shell','cat','/sdcard/electrician-window.xml')
+    (out/'pdf-last-window.xml').write_bytes(data)
+    return ET.fromstring(data)
+
+def click(*names, package=None, capture=None):
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         try:
-            adb('shell','uiautomator','dump','/sdcard/electrician-window.xml')
-            xml = ET.fromstring(adb('shell','cat','/sdcard/electrician-window.xml'))
+            xml = ui()
             for node in xml.iter('node'):
+                if package is not None and node.get('package') != package:
+                    continue
                 if any((node.get('text','').casefold()==n.casefold() or node.get('content-desc','').casefold()==n.casefold() or node.get('resource-id','').endswith('/'+n)) for n in names):
                     a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds','')))
                     if c>a and d>b:
+                        if capture:
+                            snapshot(capture)
+                        print('Tapping Android control', node.get('text'), node.get('resource-id'), node.get('package'), flush=True)
                         adb('shell','input','tap',str((a+c)//2),str((b+d)//2));return
         except (subprocess.CalledProcessError,ET.ParseError):
             pass
@@ -49,15 +61,15 @@ except RuntimeError:
     click('PDF Verification')
     click('Just once','button_once')
     until('PASS android.intent.action.VIEW', 8)
+time.sleep(2)
 snapshot('pdf-second-app.png')
 adb('shell','input','keyevent','BACK')
 until('PDF_INTERACTION SHARE')
-snapshot('pdf-chooser.png')
-click('PDF Verification')
+click('PDF Verification', capture='pdf-chooser.png')
 until('PASS android.intent.action.SEND')
 adb('shell','input','keyevent','BACK')
 until('PDF_INTERACTION SAVE')
-click('Save','button1','menu_save')
+click('Save','menu_save', package='com.android.documentsui', capture='pdf-saf-save.png')
 until('PDF_INTERACTION PICK')
-click('electrician-android-probe.pdf','electrician-android-probe')
+click('electrician-android-probe.pdf','electrician-android-probe', package='com.android.documentsui', capture='pdf-saf-pick.png')
 until('PDF_INTERACTION SAF_BYTES_MATCH')
