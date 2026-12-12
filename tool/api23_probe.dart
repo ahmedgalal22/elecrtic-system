@@ -686,7 +686,7 @@ Future<void> main() async {
     await setSecureScreen(false);
   });
 
-  if (!restarted) {
+  {
     final auth = LocalAuthentication();
     final enrolled = await auth.getAvailableBiometrics();
     debugPrint('API23_BIOMETRIC enrolled=$enrolled');

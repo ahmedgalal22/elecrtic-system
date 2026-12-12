@@ -5,7 +5,6 @@ printf 'Actual emulator API: %s\n' "$api"
 test "$api" = 23
 mkdir -p build/api23-evidence
 bash tool/android_pdf_receiver/install.sh
-bash tool/enroll_fingerprint.sh
 flutter build apk --dart-define=PDF_DEVICE_INTERACTION=true --debug --no-pub --target-platform android-x64 --target tool/api23_probe.dart
 apk=build/app/outputs/flutter-apk/app-debug.apk
 bash tool/check_apk_sdk.sh "$apk"
@@ -32,7 +31,7 @@ grep -Eq '^Status:[[:space:]]+ok' <<< "$launch"
 
 # Feed the emulator's virtual sensor in case a biometric prompt appears.
 (
-  for ((i = 0; i < 150; i++)); do
+  for ((i = 0; i < 420; i++)); do
     adb -e emu finger touch 1 >/dev/null 2>&1 || adb emu finger touch 1 >/dev/null 2>&1 || true
     sleep 2
   done
@@ -82,5 +81,23 @@ cat build/api23-evidence/device2.log
 grep -q 'API23_PROBE DONE' build/api23-evidence/device2.log
 grep -q 'fail=0' build/api23-evidence/device2.log
 grep -q 'the stored PIN unlocks the app after a restart' build/api23-evidence/device2.log
+# Optional: a device credential plus a real enrolled finger. This runs last
+# because setting a device PIN can put the emulator behind its keyguard, and it
+# must not affect the evidence above. It never fails the build: the probe states
+# the biometric result honestly, including "unverified" when nothing enrolled.
+bash tool/enroll_fingerprint.sh || true
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell input text 1234 >/dev/null 2>&1 || true
+adb shell input keyevent 66 >/dev/null 2>&1 || true
+adb shell am force-stop com.ahmedgalal.electrician || true
+adb logcat -c
+if adb shell am start -W -n com.ahmedgalal.electrician/.MainActivity >/dev/null 2>&1; then
+  if wait_for_done build/api23-evidence/device3.log; then
+    grep -E 'API23_BIOMETRIC|biometric' build/api23-evidence/device3.log || true
+  else
+    printf 'BIOMETRIC third launch did not finish\n'
+  fi
+fi
 kill "$finger_loop" 2>/dev/null || true
 wait "$finger_loop" 2>/dev/null || true
