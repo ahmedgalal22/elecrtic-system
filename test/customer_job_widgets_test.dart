@@ -110,6 +110,10 @@ void main() {
       await tap(tester, find.text('تحويل إلى عمل تفصيلي'));
       await tester.enterText(key('job-amount'), '0');
       await tap(tester, find.text('إضافة خامة لهذا العمل'));
+      await tap(tester, find.byTooltip('إزالة الصف قبل الحفظ'));
+      expect(find.text('اسم الخامة'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.text('إضافة خامة لهذا العمل'));
       Future<void> enter(String label, String value) async {
         final finder = find.widgetWithText(TextFormField, label);
         await tester.ensureVisible(finder);

@@ -490,7 +490,13 @@ class _JobFormState extends ConsumerState<JobForm> {
                 tooltip: 'إزالة الصف قبل الحفظ',
                 onPressed: saving
                     ? null
-                    : () => setState(() => materials.removeAt(index).dispose()),
+                    : () {
+                        final removed = materials[index];
+                        setState(() => materials.removeAt(index));
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => removed.dispose(),
+                        );
+                      },
                 icon: const Icon(Icons.close),
               ),
             ],
