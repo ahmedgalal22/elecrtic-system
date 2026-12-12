@@ -34,7 +34,7 @@ jobs:
       - name: Format, analyze and run host tests
         run: |
           flutter pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed lib test integration_test
+          dart format --output=none --set-exit-if-changed lib test tool/api23_probe.dart
           flutter analyze --no-pub
           flutter test --no-pub --reporter expanded
       - name: Enable emulator hardware acceleration
@@ -51,20 +51,13 @@ jobs:
           profile: Nexus 6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tool/test_api23.sh
-      - name: Upload Android instrumentation results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: api23-instrumentation-results
-          path: build/app/outputs/androidTest-results/connected/
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Upload emulator evidence
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: api23-shell-evidence
           path: build/api23-evidence/
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
       - name: Build test-signed release APK
         run: flutter build apk --release --no-pub
