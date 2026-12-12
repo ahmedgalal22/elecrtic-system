@@ -50,16 +50,7 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            api="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
-            echo "Actual emulator API: $api"
-            test "$api" = 23
-            flutter test --no-pub --reporter expanded -d emulator-5554 integration_test/api23_compatibility_test.dart
-            mkdir -p build/api23-evidence
-            adb shell am force-stop com.ahmedgalal.electrician
-            adb shell am start -W -n com.ahmedgalal.electrician/.MainActivity
-            sleep 4
-            adb exec-out screencap -p > build/api23-evidence/arabic-shell.png
+          script: bash tool/test_api23.sh
       - name: Upload emulator evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
