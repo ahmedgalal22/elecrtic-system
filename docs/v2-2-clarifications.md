@@ -38,3 +38,7 @@ Backup verification framing, 2026-12-12:
 - §20.3 keeps portable JSON, not a raw SQLite image, so restore equivalence is proven on canonical portable content: the restored database must produce byte-identical `data.json` content. SQLite page layout, regenerated normalized columns and device-local settings are not part of that comparison.
 - The SHA-256 in §20.6 detects accidental corruption. A recomputed checksum is not evidence of authenticity, so any edited backup must still pass every structural, relationship and ledger check before the live database is touched.
 - `last_backup_at` stays device-local: it is never exported or imported, and a restore keeps the device's own recorded backup time.
+
+Restore keeps the device backup time, 2026-12-12 (approved):
+
+- `last_backup_at` is never exported and never imported (§20.5). A successful restore therefore keeps this device's own recorded backup time instead of clearing it, so the seven-day reminder keeps describing when this phone was last backed up. It remains a device-local value, not part of the restored content, and it is not compared when restore equivalence is verified.
