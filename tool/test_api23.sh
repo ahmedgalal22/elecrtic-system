@@ -20,6 +20,6 @@ for ((i=0; i<110; i++)); do
   sleep 2
 done
 cat build/api23-evidence/device.log
-grep -F 'API23_PROBE DONE pass=6 fail=0' build/api23-evidence/device.log
 adb exec-out screencap -p > build/api23-evidence/arabic-shell.png
 test -s build/api23-evidence/arabic-shell.png
+grep -F 'API23_PROBE DONE pass=6 fail=0' build/api23-evidence/device.log

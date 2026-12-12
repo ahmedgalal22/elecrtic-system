@@ -102,7 +102,14 @@ Future<void> main() async {
       ),
       true,
     );
-    await notifications.show(id: 23, title: 'اختبار', body: 'إشعار تجريبي');
+    await notifications.show(
+      id: 23,
+      title: 'اختبار',
+      body: 'إشعار تجريبي',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails('api23-probe', 'اختبار التوافق'),
+      ),
+    );
     check(
       (await notifications.getActiveNotifications()).any((n) => n.id == 23),
       'Notification missing',
