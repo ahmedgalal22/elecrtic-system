@@ -39,7 +39,7 @@ def click(*names, package=None, capture=None):
         try:
             xml = ui()
             for node in xml.iter('node'):
-                if package is not None and node.get('package') != package:
+                if node.get('enabled') == 'false' or (package is not None and node.get('package') != package):
                     continue
                 if any((node.get('text','').casefold()==n.casefold() or node.get('content-desc','').casefold()==n.casefold() or node.get('resource-id','').endswith('/'+n)) for n in names):
                     a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds','')))
@@ -69,7 +69,9 @@ click('PDF Verification', capture='pdf-chooser.png')
 until('PASS android.intent.action.SEND')
 adb('shell','input','keyevent','BACK')
 until('PDF_INTERACTION SAVE')
+click('Downloads', package='com.android.documentsui', capture='pdf-saf-location.png')
 click('Save','menu_save', package='com.android.documentsui', capture='pdf-saf-save.png')
 until('PDF_INTERACTION PICK')
+# The saved PDF appears in the chosen Downloads location.
 click('electrician-android-probe.pdf','electrician-android-probe', package='com.android.documentsui', capture='pdf-saf-pick.png')
 until('PDF_INTERACTION SAF_BYTES_MATCH')
