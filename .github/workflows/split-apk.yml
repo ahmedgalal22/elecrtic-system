@@ -1,0 +1,59 @@
+name: Split release APKs per ABI
+
+# Builds the per-ABI release APKs on demand, for delivery to a phone that cannot
+# install the universal APK. Nothing here runs on push; it never touches the
+# compatibility pipeline in build-apk.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  split:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Flutter with Android API 23 engine support
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.38.10'
+          channel: stable
+          cache: true
+      - name: Install Android SDK tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-36 platforms;android-37.2 build-tools;37.0.0 ndk;28.2.13676358'
+      - name: Build split release APKs
+        run: |
+          flutter pub get --enforce-lockfile
+          for attempt in 1 2 3; do
+            if flutter build apk --release --split-per-abi --no-pub; then break; fi
+            echo "split build attempt $attempt failed; retrying in 30s"
+            sleep 30
+            if [ "$attempt" = 3 ]; then exit 1; fi
+          done
+          ls -l build/app/outputs/flutter-apk/
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            echo "--- $apk"
+            bash tool/check_apk_sdk.sh "$apk"
+            sha256sum "$apk"
+          done
+      - name: Upload split APKs
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: electrician-release-split-apk
+          path: build/app/outputs/flutter-apk/app-*-release.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
